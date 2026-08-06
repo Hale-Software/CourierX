@@ -1,0 +1,25 @@
+target_sources(
+        courierx PRIVATE
+        utility/Account.h
+        utility/CalDavClient.cpp
+        utility/CalDavClient.h
+        utility/CalendarEvent.h
+        utility/CardDavClient.cpp
+        utility/CardDavClient.h
+        utility/ContactCard.h
+        utility/DavCommon.h
+        utility/DavXml.h
+        utility/EmailMessage.h
+        utility/GoogleOAuthClient.cpp
+        utility/GoogleOAuthClient.h
+        utility/ICalendarParser.cpp
+        utility/ICalendarParser.h
+        utility/ImapClient.cpp
+        utility/ImapClient.h
+        utility/MailProvider.h
+        utility/OAuthUtils.h
+        utility/SmtpClient.cpp
+        utility/SmtpClient.h
+        utility/VCardParser.cpp
+        utility/VCardParser.h
+)

@@ -1,56 +1,29 @@
-# C++ objects and libs
-*.slo
-*.lo
-*.o
-*.a
-*.la
-*.lai
-*.so
-*.so.*
-*.dll
-*.dylib
+# Exclude everything
+/*
 
-# Qt-es
-object_script.*.Release
-object_script.*.Debug
-*_plugin_import.cpp
-/.qmake.cache
-/.qmake.stash
-*.pro.user
-*.pro.user.*
-*.qbs.user
-*.qbs.user.*
-*.moc
-moc_*.cpp
-moc_*.h
-qrc_*.cpp
-ui_*.h
-*.qmlc
-*.jsc
-Makefile*
-*build-*
-build/
-*.qm
-*.prl
-*.qmlls.ini
+# Except for default project files
+!/.github
+!/assets
+!/cmake
+!/docs
+!/installer
+!/scripts
+!/src
+!/tests
+!.clang-format
+!.gitmodules
+!.gitattributes
+!.gitignore
+!buildspec.json
+!CMakeLists.txt
+!CMakePresets.json
+!README.md
 
-# Qt unit tests
-target_wrapper.*
+# Exclude lock files
+*.lock.json
 
-# QtCreator
-*.autosave
+# Exclude macOS legacy resource forks
+.DS_Store
 
-# QtCreator Qml
-*.qmlproject.user
-*.qmlproject.user.*
-
-# QtCreator CMake
-CMakeLists.txt.user*
-
-# QtCreator 4.8< compilation database
-compile_commands.json
-
-# QtCreator local machine specific files for imported projects
-*creator.user*
-
-*_qmlcache.qrc
+# Exclude CMake build number cache
+/cmake/.CMakeBuildNumber
