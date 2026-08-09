@@ -11,6 +11,7 @@ endif ()
 
 project(courierx VERSION ${COURIERX_VERSION_CANONICAL} LANGUAGES CXX C)
 
+add_subdirectory(libcourierx)
 add_subdirectory(src)
 
 if (ENABLE_TESTS)

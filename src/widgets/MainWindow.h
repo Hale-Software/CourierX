@@ -2,23 +2,26 @@
 
 #include <QMainWindow>
 
+#include <libcourierx/logger.h>
+#include <libcourierx/models/account.h>
+#include <libcourierx/clients/imap-client.h>
+#include <libcourierx/clients/smtp-client.h>
+#include <libcourierx/clients/cal-dav-client.h>
+#include <libcourierx/clients/card-dav-client.h>
+#include <libcourierx/models/mail-list-model.h>
+#include <libcourierx/models/calendar-event-model.h>
+#include <libcourierx/models/contact-model.h>
+#include <libcourierx/io/database-manager.h>
+
 #include "LoginDialog.h"
-#include "Account.h"
-#include "ImapClient.h"
-#include "SmtpClient.h"
-#include "CalDavClient.h"
-#include "CardDavClient.h"
-#include "MailListModel.h"
-#include "CalendarEventModel.h"
-#include "ContactModel.h"
-#include "DatabaseManager.h"
+
 
 class QListView;
 class QTextBrowser;
 class QLabel;
 class QStatusBar;
 class QTabWidget;
-
+class QDebug;
 
 QT_BEGIN_NAMESPACE
 
@@ -52,20 +55,25 @@ private slots:
     void onCalendarError(const QString &message);
     void onContactsReady(const QVector<ContactCard> &contacts);
     void onContactsError(const QString &message);
+    void actionMessageRendererPlainText_Clicked();
+    void actionMessageRendererHtml_Clicked();
 
 private:
-    Ui::MainWindow *ui;
-
-    ImapClient *m_imapClient;
-    SmtpClient m_smtpClient;
-    CalDavClient m_calDavClient;
-    CardDavClient m_cardDavClient;
-    MailListModel m_mailModel;
-    CalendarEventModel m_calendarModel;
-    ContactModel m_contactModel;
-    Account m_account;
-    DatabaseManager *m_databaseManager;
-
     void startOptionalSync();
+    void renderSelectedMessage();
+
+    Ui::MainWindow *ui;
+    ImapClient *m_imapClient = nullptr;
+    SmtpClient *m_smtpClient = nullptr;
+    CalDavClient *m_calDavClient = nullptr;
+    CardDavClient *m_cardDavClient = nullptr;
+    MailListModel *m_mailModel = nullptr;
+    CalendarEventModel *m_calendarModel = nullptr;
+    ContactModel *m_contactModel = nullptr;
+    Account m_account;
+    DatabaseManager *m_databaseManager = nullptr;
+    const EmailMessage *m_selectedMessage = nullptr;
+
+    bool m_plainTextRenderer = true;
 
 };

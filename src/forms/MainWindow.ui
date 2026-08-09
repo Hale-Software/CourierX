@@ -70,8 +70,17 @@
     <property name="title">
      <string>View</string>
     </property>
+    <widget class="QMenu" name="menuMessage_Renderer">
+     <property name="title">
+      <string>Message Renderer</string>
+     </property>
+     <addaction name="actionPlain_Text"/>
+     <addaction name="actionHTML"/>
+    </widget>
     <addaction name="actionCalendar"/>
     <addaction name="actionContacts"/>
+    <addaction name="separator"/>
+    <addaction name="menuMessage_Renderer"/>
    </widget>
    <addaction name="menuFile"/>
    <addaction name="menuView"/>
@@ -95,6 +104,25 @@
   <action name="actionContacts">
    <property name="text">
     <string>Contacts...</string>
+   </property>
+  </action>
+  <action name="actionPlain_Text">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Plain Text</string>
+   </property>
+  </action>
+  <action name="actionHTML">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>HTML</string>
    </property>
   </action>
  </widget>

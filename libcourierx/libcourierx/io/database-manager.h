@@ -1,0 +1,48 @@
+#pragma once
+
+#include <QObject>
+#include <QSqlDatabase>
+#include <QString>
+#include <QDateTime>
+
+
+class QSqlQuery;
+class QSqlError;
+class QStandardPaths;
+class QDir;
+class QVariant;
+class QDebug;
+
+struct EmailRecord {
+    int id = 0;
+    int accountId = 0;
+    QString folderName;
+    int imapUid = 0;
+    QString sender;
+    QString subject;
+    QDateTime dateReceived;
+    bool isRead = false;
+};
+
+
+class DatabaseManager : public QObject
+{
+    Q_OBJECT
+
+public:
+    explicit DatabaseManager(QObject *parent = nullptr);
+    ~DatabaseManager() override;
+
+    bool initializeCache();
+    int getLastUid(int accountId, const QString &folderName);
+    bool insertEmail(const EmailRecord &email);
+
+signals:
+    void databaseUpdated();
+
+private:
+    bool createTables();
+
+    QSqlDatabase m_db;
+
+};
