@@ -5,30 +5,24 @@
 #include <QVector>
 #include <QByteArray>
 #include <QMap>
+#include <QDebug>
 
 #include "Account.h"
 #include "EmailMessage.h"
+#include "DatabaseManager.h"
 
-// Minimal hand-rolled IMAP4rev1 client. Qt has no built-in IMAP support,
-// so this talks the wire protocol directly over QSslSocket: tagged
-// commands out, tagged/untagged responses in.
-//
-// This is intentionally a starting scaffold, not a complete IMAP
-// implementation -- header parsing is regex/heuristic based rather than a
-// full RFC 2822 / IMAP envelope parser, and only a single connection /
-// single outstanding command at a time is supported. It does correctly
-// handle IMAP literals ({N} byte-count blocks), since real servers
-// virtually always return header/body FETCH data that way.
+
 class ImapClient : public QObject
 {
     Q_OBJECT
 public:
-    explicit ImapClient(QObject *parent = nullptr);
+    explicit ImapClient(DatabaseManager *dbManager, QObject *parent = nullptr);
 
     void connectAndLogin(const Account &account);
     void fetchMessageList(const QString &folder = QStringLiteral("INBOX"), int maxCount = 50);
     void fetchMessageBody(quint32 uid);
     void disconnectFromHost();
+    void fetchNewMail(int accountId, const QString &folderName);
 
 signals:
     void connected();
@@ -89,4 +83,7 @@ private:
     QMap<quint32, EmailMessage> m_cache;
     quint32 m_pendingBodyUid = 0;
     int m_requestedMaxCount = 50;
+
+    DatabaseManager *m_dbManager;
+
 };

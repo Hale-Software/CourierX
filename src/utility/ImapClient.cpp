@@ -4,8 +4,8 @@
 #include <QRegularExpression>
 #include <QDebug>
 
-ImapClient::ImapClient(QObject *parent)
-    : QObject(parent)
+ImapClient::ImapClient(DatabaseManager *dbManager, QObject *parent)
+    : QObject(parent), m_dbManager(dbManager)
 {
     connect(&m_socket, &QSslSocket::encrypted, this, &ImapClient::onEncrypted);
     connect(&m_socket, &QSslSocket::readyRead, this, &ImapClient::onReadyRead);
@@ -19,6 +19,23 @@ void ImapClient::connectAndLogin(const Account &account)
     m_state = State::Connecting;
     m_buffer.clear();
     m_socket.connectToHostEncrypted(account.imapHost, account.imapPort);
+}
+
+void ImapClient::fetchNewMail(int accountId, const QString &folderName)
+{
+    int lastUid = m_dbManager->getLastUid(accountId, folderName);
+    QString imapCommand = QString("UID FETCH %1:* (ENVELOPE)\r\n").arg(lastUid + 1);
+
+    //EmailRecord newEmail;
+    //newEmail.accountId = accountId;
+    //newEmail.folderName = folderName;
+    //newEmail.imapUid = parsedUid;
+    //newEmail.sender = parsedSender;
+    //newEmail.subject = parsedSubject;
+    //newEmail.dateReceived = parsedDate;
+    //newEmail.isRead = parsedIsRead;
+
+    //m_dbManager->insertEmail(newEmail);
 }
 
 void ImapClient::onEncrypted()

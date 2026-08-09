@@ -7,9 +7,10 @@
 #include <QUrl>
 #include <QDateTime>
 
+
 namespace {
 
-QNetworkRequest buildDavRequest(const QUrl &url, const Account &account, int depth = -1)
+QNetworkRequest buildDavRequest(const QUrl &url, const Account &account, const int depth = -1)
 {
     QNetworkRequest request(url);
     DavCommon::applyAuth(request, account);
@@ -19,22 +20,18 @@ QNetworkRequest buildDavRequest(const QUrl &url, const Account &account, int dep
     return request;
 }
 
-// Google's CalDAV bridge exposes each account's primary calendar at a
-// fixed, predictable URL -- no discovery step needed.
 QUrl googlePrimaryCalendarUrl(const QString &email)
 {
     return QUrl(QStringLiteral("https://apidata.googleusercontent.com/caldav/v2/%1/events")
                     .arg(QString::fromUtf8(QUrl::toPercentEncoding(email))));
 }
 
-} // namespace
-
-CalDavClient::CalDavClient(QObject *parent)
-    : QObject(parent)
-{
 }
 
-void CalDavClient::fetchUpcomingEvents(const Account &account, int daysAhead)
+
+CalDavClient::CalDavClient(QObject *parent) : QObject(parent) {}
+
+void CalDavClient::fetchUpcomingEvents(const Account &account, const int daysAhead)
 {
     m_account = account;
     m_daysAhead = daysAhead;
@@ -53,10 +50,6 @@ void CalDavClient::startICloudDiscovery()
 
 void CalDavClient::resolveWellKnown()
 {
-    // The well-known endpoint responds with a redirect (Location header)
-    // to the actual per-account CalDAV server; we don't follow it
-    // automatically since it may switch hosts entirely (e.g. p12-caldav
-    // vs caldav for different iCloud regions).
     QNetworkRequest request(QUrl(m_account.caldavWellKnownUrl));
     DavCommon::applyAuth(request, m_account);
 
@@ -71,8 +64,6 @@ void CalDavClient::resolveWellKnown()
                 target = QUrl(QString::fromUtf8(location));
         }
         if (target.isEmpty()) {
-            // Some deployments answer the well-known URL directly rather
-            // than redirecting; fall back to treating it as the base.
             target = QUrl(m_account.caldavWellKnownUrl).resolved(QUrl(QStringLiteral("/")));
         }
         if (target.isRelative())
@@ -90,7 +81,7 @@ void CalDavClient::findCurrentUserPrincipal(const QUrl &baseUrl)
         "  <D:prop><D:current-user-principal/></D:prop>"
         "</D:propfind>";
 
-    QNetworkRequest request = buildDavRequest(baseUrl, m_account, /*depth=*/0);
+    const QNetworkRequest request = buildDavRequest(baseUrl, m_account, /*depth=*/0);
     QNetworkReply *reply = m_network.sendCustomRequest(request, "PROPFIND", body);
 
     connect(reply, &QNetworkReply::finished, this, [this, reply, baseUrl]() {
@@ -120,7 +111,7 @@ void CalDavClient::findCalendarHomeSet(const QUrl &baseUrl, const QString &princ
         "</D:propfind>";
 
     const QUrl principalUrl = baseUrl.resolved(QUrl(principalPath));
-    QNetworkRequest request = buildDavRequest(principalUrl, m_account, /*depth=*/0);
+    const QNetworkRequest request = buildDavRequest(principalUrl, m_account, /*depth=*/0);
     QNetworkReply *reply = m_network.sendCustomRequest(request, "PROPFIND", body);
 
     connect(reply, &QNetworkReply::finished, this, [this, reply, baseUrl]() {
@@ -150,7 +141,7 @@ void CalDavClient::findFirstCalendarCollection(const QUrl &baseUrl, const QStrin
         "</D:propfind>";
 
     const QUrl homeSetUrl = baseUrl.resolved(QUrl(homeSetPath));
-    QNetworkRequest request = buildDavRequest(homeSetUrl, m_account, /*depth=*/1);
+    const QNetworkRequest request = buildDavRequest(homeSetUrl, m_account, /*depth=*/1);
     QNetworkReply *reply = m_network.sendCustomRequest(request, "PROPFIND", body);
 
     connect(reply, &QNetworkReply::finished, this, [this, reply, baseUrl, homeSetUrl]() {
@@ -163,10 +154,6 @@ void CalDavClient::findFirstCalendarCollection(const QUrl &baseUrl, const QStrin
         const QByteArray data = reply->readAll();
         const auto items = DavXml::parseMultistatus(data, QStringLiteral("calendar"), QString());
 
-        // Skip the home-set collection's own entry (it responds to Depth:1
-        // as well) and take the first real calendar collection found.
-        // TODO: this arbitrarily picks the first calendar rather than
-        // letting the user choose among multiple calendars.
         for (const auto &item : items) {
             if (!item.matchesResourceType)
                 continue;
@@ -201,7 +188,7 @@ void CalDavClient::queryEvents(const QUrl &collectionUrl)
         "  </C:filter>"
         "</C:calendar-query>";
 
-    QNetworkRequest request = buildDavRequest(collectionUrl, m_account, /*depth=*/1);
+    const QNetworkRequest request = buildDavRequest(collectionUrl, m_account, /*depth=*/1);
     QNetworkReply *reply = m_network.sendCustomRequest(request, "REPORT", body);
 
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {

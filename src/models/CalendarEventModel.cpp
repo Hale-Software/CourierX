@@ -1,9 +1,7 @@
 #include "CalendarEventModel.h"
 
-CalendarEventModel::CalendarEventModel(QObject *parent)
-    : QAbstractListModel(parent)
-{
-}
+
+CalendarEventModel::CalendarEventModel(QObject *parent) : QAbstractListModel(parent) {}
 
 int CalendarEventModel::rowCount(const QModelIndex &parent) const
 {
@@ -12,7 +10,7 @@ int CalendarEventModel::rowCount(const QModelIndex &parent) const
     return m_events.size();
 }
 
-QVariant CalendarEventModel::data(const QModelIndex &index, int role) const
+QVariant CalendarEventModel::data(const QModelIndex &index, const int role) const
 {
     if (!index.isValid() || index.row() < 0 || index.row() >= m_events.size())
         return {};

@@ -1,9 +1,7 @@
 #include "MailListModel.h"
 
-MailListModel::MailListModel(QObject *parent)
-    : QAbstractListModel(parent)
-{
-}
+
+MailListModel::MailListModel(QObject *parent) : QAbstractListModel(parent) {}
 
 int MailListModel::rowCount(const QModelIndex &parent) const
 {
@@ -12,7 +10,7 @@ int MailListModel::rowCount(const QModelIndex &parent) const
     return m_messages.size();
 }
 
-QVariant MailListModel::data(const QModelIndex &index, int role) const
+QVariant MailListModel::data(const QModelIndex &index, const int role) const
 {
     if (!index.isValid() || index.row() < 0 || index.row() >= m_messages.size())
         return {};
@@ -60,14 +58,14 @@ void MailListModel::setMessages(const QVector<EmailMessage> &messages)
     endResetModel();
 }
 
-const EmailMessage *MailListModel::messageAt(int row) const
+const EmailMessage *MailListModel::messageAt(const int row) const
 {
     if (row < 0 || row >= m_messages.size())
         return nullptr;
     return &m_messages.at(row);
 }
 
-const EmailMessage *MailListModel::messageByUid(quint32 uid) const
+const EmailMessage *MailListModel::messageByUid(const quint32 uid) const
 {
     for (const auto &msg : m_messages) {
         if (msg.uid == uid)
@@ -76,7 +74,7 @@ const EmailMessage *MailListModel::messageByUid(quint32 uid) const
     return nullptr;
 }
 
-void MailListModel::updateMessageBody(quint32 uid, const QString &body)
+void MailListModel::updateMessageBody(const quint32 uid, const QString &body)
 {
     for (int i = 0; i < m_messages.size(); ++i) {
         if (m_messages[i].uid == uid) {

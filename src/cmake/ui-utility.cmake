@@ -7,6 +7,8 @@ target_sources(
         utility/CardDavClient.cpp
         utility/CardDavClient.h
         utility/ContactCard.h
+        utility/DatabaseManager.cpp
+        utility/DatabaseManager.h
         utility/DavCommon.h
         utility/DavXml.h
         utility/EmailMessage.h

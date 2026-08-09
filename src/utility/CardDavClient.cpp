@@ -6,9 +6,10 @@
 #include <QNetworkRequest>
 #include <QUrl>
 
+
 namespace {
 
-QNetworkRequest buildDavRequest(const QUrl &url, const Account &account, int depth = -1)
+QNetworkRequest buildDavRequest(const QUrl &url, const Account &account, const int depth = -1)
 {
     QNetworkRequest request(url);
     DavCommon::applyAuth(request, account);
@@ -24,12 +25,10 @@ QUrl googleDefaultAddressBookUrl(const QString &email)
                     .arg(QString::fromUtf8(QUrl::toPercentEncoding(email))));
 }
 
-} // namespace
-
-CardDavClient::CardDavClient(QObject *parent)
-    : QObject(parent)
-{
 }
+
+
+CardDavClient::CardDavClient(QObject *parent) : QObject(parent) {}
 
 void CardDavClient::fetchContacts(const Account &account)
 {
@@ -79,7 +78,7 @@ void CardDavClient::findCurrentUserPrincipal(const QUrl &baseUrl)
         "  <D:prop><D:current-user-principal/></D:prop>"
         "</D:propfind>";
 
-    QNetworkRequest request = buildDavRequest(baseUrl, m_account, /*depth=*/0);
+    const QNetworkRequest request = buildDavRequest(baseUrl, m_account, /*depth=*/0);
     QNetworkReply *reply = m_network.sendCustomRequest(request, "PROPFIND", body);
 
     connect(reply, &QNetworkReply::finished, this, [this, reply, baseUrl]() {
@@ -109,7 +108,7 @@ void CardDavClient::findAddressbookHomeSet(const QUrl &baseUrl, const QString &p
         "</D:propfind>";
 
     const QUrl principalUrl = baseUrl.resolved(QUrl(principalPath));
-    QNetworkRequest request = buildDavRequest(principalUrl, m_account, /*depth=*/0);
+    const QNetworkRequest request = buildDavRequest(principalUrl, m_account, /*depth=*/0);
     QNetworkReply *reply = m_network.sendCustomRequest(request, "PROPFIND", body);
 
     connect(reply, &QNetworkReply::finished, this, [this, reply, baseUrl]() {
@@ -139,7 +138,7 @@ void CardDavClient::findFirstAddressbookCollection(const QUrl &baseUrl, const QS
         "</D:propfind>";
 
     const QUrl homeSetUrl = baseUrl.resolved(QUrl(homeSetPath));
-    QNetworkRequest request = buildDavRequest(homeSetUrl, m_account, /*depth=*/1);
+    const QNetworkRequest request = buildDavRequest(homeSetUrl, m_account, /*depth=*/1);
     QNetworkReply *reply = m_network.sendCustomRequest(request, "PROPFIND", body);
 
     connect(reply, &QNetworkReply::finished, this, [this, reply, homeSetUrl]() {
@@ -152,8 +151,6 @@ void CardDavClient::findFirstAddressbookCollection(const QUrl &baseUrl, const QS
         const QByteArray data = reply->readAll();
         const auto items = DavXml::parseMultistatus(data, QStringLiteral("addressbook"), QString());
 
-        // TODO: picks the first addressbook found rather than letting the
-        // user choose among multiple address books.
         for (const auto &item : items) {
             if (!item.matchesResourceType)
                 continue;
@@ -176,7 +173,7 @@ void CardDavClient::listCardHrefs(const QUrl &collectionUrl)
         "  <D:prop><D:getetag/></D:prop>"
         "</D:propfind>";
 
-    QNetworkRequest request = buildDavRequest(collectionUrl, m_account, /*depth=*/1);
+    const QNetworkRequest request = buildDavRequest(collectionUrl, m_account, /*depth=*/1);
     QNetworkReply *reply = m_network.sendCustomRequest(request, "PROPFIND", body);
 
     connect(reply, &QNetworkReply::finished, this, [this, reply, collectionUrl]() {
@@ -192,8 +189,6 @@ void CardDavClient::listCardHrefs(const QUrl &collectionUrl)
         QStringList hrefs;
         for (const auto &item : items) {
             const QUrl href = collectionUrl.resolved(QUrl(item.href));
-            // Skip the collection resource itself (its own href shows up
-            // in the Depth:1 listing alongside its members).
             if (href == collectionUrl || item.href.isEmpty())
                 continue;
             hrefs << item.href;
@@ -218,7 +213,7 @@ void CardDavClient::fetchCards(const QUrl &collectionUrl, const QStringList &hre
         body += "  <D:href>" + href.toUtf8() + "</D:href>";
     body += "</C:addressbook-multiget>";
 
-    QNetworkRequest request = buildDavRequest(collectionUrl, m_account, /*depth=*/1);
+    const QNetworkRequest request = buildDavRequest(collectionUrl, m_account, /*depth=*/1);
     QNetworkReply *reply = m_network.sendCustomRequest(request, "REPORT", body);
 
     connect(reply, &QNetworkReply::finished, this, [this, reply]() {

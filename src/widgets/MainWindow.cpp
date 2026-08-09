@@ -14,9 +14,12 @@
 #include <QTabWidget>
 
 
-MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWindow)
+MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, QWidget *parent)
+    : QMainWindow(parent), ui(new Ui::MainWindow), m_databaseManager(dbManager), m_imapClient(imapClient)
 {
     ui->setupUi(this);
+
+    connect(m_databaseManager, &DatabaseManager::databaseUpdated, this, &MainWindow::refreshEmailList);
 
     ui->messageListView->setModel(&m_mailModel);
     ui->messageListView->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -26,12 +29,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     connect(ui->actionAdd_Account, &QAction::triggered, this, &MainWindow::onAddAccount);
     connect(ui->actionQuit, &QAction::triggered, this, &MainWindow::close);
 
-    connect(&m_imapClient, &ImapClient::connected, this, &MainWindow::onImapConnected);
-    connect(&m_imapClient, &ImapClient::loginSucceeded, this, &MainWindow::onLoginSucceeded);
-    connect(&m_imapClient, &ImapClient::loginFailed, this, &MainWindow::onLoginFailed);
-    connect(&m_imapClient, &ImapClient::messageListReady, this, &MainWindow::onMessageListReady);
-    connect(&m_imapClient, &ImapClient::messageBodyReady, this, &MainWindow::onMessageBodyReady);
-    connect(&m_imapClient, &ImapClient::errorOccurred, this, &MainWindow::onImapError);
+    connect(m_imapClient, &ImapClient::connected, this, &MainWindow::onImapConnected);
+    connect(m_imapClient, &ImapClient::loginSucceeded, this, &MainWindow::onLoginSucceeded);
+    connect(m_imapClient, &ImapClient::loginFailed, this, &MainWindow::onLoginFailed);
+    connect(m_imapClient, &ImapClient::messageListReady, this, &MainWindow::onMessageListReady);
+    connect(m_imapClient, &ImapClient::messageBodyReady, this, &MainWindow::onMessageBodyReady);
+    connect(m_imapClient, &ImapClient::errorOccurred, this, &MainWindow::onImapError);
 
     connect(&m_calDavClient, &CalDavClient::eventsReady, this, &MainWindow::onCalendarEventsReady);
     connect(&m_calDavClient, &CalDavClient::errorOccurred, this, &MainWindow::onCalendarError);
@@ -44,6 +47,10 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
 MainWindow::~MainWindow()
 {
     delete ui;
+}
+
+void MainWindow::refreshEmailList() {
+
 }
 
 void MainWindow::onAddAccount()
@@ -60,7 +67,7 @@ void MainWindow::onAddAccount()
 
     setWindowTitle(QStringLiteral("%1 - %2").arg(tr("CourierX"), m_account.emailAddress));
     ui->statusbar->showMessage(tr("Connecting to %1...").arg(m_account.imapHost));
-    m_imapClient.connectAndLogin(m_account);
+    m_imapClient->connectAndLogin(m_account);
 }
 
 void MainWindow::onImapConnected()
@@ -71,7 +78,7 @@ void MainWindow::onImapConnected()
 void MainWindow::onLoginSucceeded()
 {
     ui->statusbar->showMessage(tr("Signed in as %1").arg(m_account.emailAddress), 5000);
-    m_imapClient.fetchMessageList(QStringLiteral("INBOX"), 50);
+    m_imapClient->fetchMessageList(QStringLiteral("INBOX"), 50);
     startOptionalSync();
 }
 
@@ -98,7 +105,7 @@ void MainWindow::onMessageSelected(const QModelIndex &index)
         ui->previewPane->setHtml(msg->bodyPlain);
     } else {
         ui->previewPane->setPlainText(tr("Loading message..."));
-        m_imapClient.fetchMessageBody(msg->uid);
+        m_imapClient->fetchMessageBody(msg->uid);
     }
 }
 

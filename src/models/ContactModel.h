@@ -2,8 +2,10 @@
 
 #include <QAbstractListModel>
 #include <QVector>
+#include <QDebug>
 
 #include "ContactCard.h"
+
 
 class ContactModel : public QAbstractListModel
 {
@@ -22,9 +24,9 @@ public:
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
-
     void setContacts(const QVector<ContactCard> &contacts);
 
 private:
     QVector<ContactCard> m_contacts;
+
 };

@@ -2,8 +2,10 @@
 
 #include <QAbstractListModel>
 #include <QVector>
+#include <QDebug>
 
 #include "CalendarEvent.h"
+
 
 class CalendarEventModel : public QAbstractListModel
 {
@@ -23,9 +25,9 @@ public:
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
-
     void setEvents(const QVector<CalendarEvent> &events);
 
 private:
     QVector<CalendarEvent> m_events;
+
 };

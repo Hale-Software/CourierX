@@ -11,6 +11,7 @@
 #include "MailListModel.h"
 #include "CalendarEventModel.h"
 #include "ContactModel.h"
+#include "DatabaseManager.h"
 
 class QListView;
 class QTextBrowser;
@@ -32,8 +33,11 @@ class MainWindow : public QMainWindow
     Q_OBJECT
 
 public:
-    explicit MainWindow(QWidget *parent = nullptr);
+    explicit MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, QWidget *parent = nullptr);
     ~MainWindow() override;
+
+public slots:
+    void refreshEmailList();
 
 private slots:
     void onAddAccount();
@@ -52,7 +56,7 @@ private slots:
 private:
     Ui::MainWindow *ui;
 
-    ImapClient m_imapClient;
+    ImapClient *m_imapClient;
     SmtpClient m_smtpClient;
     CalDavClient m_calDavClient;
     CardDavClient m_cardDavClient;
@@ -60,6 +64,7 @@ private:
     CalendarEventModel m_calendarModel;
     ContactModel m_contactModel;
     Account m_account;
+    DatabaseManager *m_databaseManager;
 
     void startOptionalSync();
 

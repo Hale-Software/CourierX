@@ -1,9 +1,7 @@
 #include "ContactModel.h"
 
-ContactModel::ContactModel(QObject *parent)
-    : QAbstractListModel(parent)
-{
-}
+
+ContactModel::ContactModel(QObject *parent) : QAbstractListModel(parent) {}
 
 int ContactModel::rowCount(const QModelIndex &parent) const
 {
@@ -12,7 +10,7 @@ int ContactModel::rowCount(const QModelIndex &parent) const
     return m_contacts.size();
 }
 
-QVariant ContactModel::data(const QModelIndex &index, int role) const
+QVariant ContactModel::data(const QModelIndex &index, const int role) const
 {
     if (!index.isValid() || index.row() < 0 || index.row() >= m_contacts.size())
         return {};

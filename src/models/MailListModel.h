@@ -2,8 +2,10 @@
 
 #include <QAbstractListModel>
 #include <QVector>
+#include <QDebug>
 
 #include "EmailMessage.h"
+
 
 class MailListModel : public QAbstractListModel
 {
@@ -24,7 +26,6 @@ public:
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
-
     void setMessages(const QVector<EmailMessage> &messages);
     const EmailMessage *messageAt(int row) const;
     const EmailMessage *messageByUid(quint32 uid) const;
@@ -32,4 +33,5 @@ public:
 
 private:
     QVector<EmailMessage> m_messages;
+
 };
