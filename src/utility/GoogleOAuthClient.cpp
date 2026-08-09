@@ -88,6 +88,44 @@ void GoogleOAuthClient::authorize(bool includeCalendar, bool includeContacts)
     m_flow.grant();
 }
 
+void GoogleOAuthClient::refreshAccessToken(const QString &refreshToken)
+{
+    QUrl url("https://oauth2.googleapis.com/token");
+    QNetworkRequest request(url);
+
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded");
+
+    QUrlQuery params;
+    params.addQueryItem("client_id", CLIENT_ID);
+    params.addQueryItem("client_secret", CLIENT_SECRET);
+    params.addQueryItem("refresh_token", refreshToken);
+    params.addQueryItem("grant_type", "refresh_token");
+
+    QByteArray postData = params.toString(QUrl::FullyEncoded).toUtf8();
+
+    QNetworkReply* reply = m_network.post(request, postData);
+
+    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+        reply->deleteLater();
+
+        if (reply->error() == QNetworkReply::NoError) {
+            QByteArray response = reply->readAll();
+            QJsonDocument jsonDoc = QJsonDocument::fromJson(response);
+            QJsonObject jsonObj = jsonDoc.object();
+
+            QString newAccessToken = jsonObj.value("access_token").toString();
+            int expiresIn = jsonObj.value("expires_in").toInt();
+
+            emit tokenRefreshed(newAccessToken, expiresIn);
+        } else {
+            QString errorStr = reply->errorString();
+            QByteArray errorBody = reply->readAll();
+
+            emit tokenRefreshFailed(errorStr);
+        }
+    });
+}
+
 void GoogleOAuthClient::fetchEmailAddress()
 {
     QNetworkRequest request(kUserInfoUrl);
