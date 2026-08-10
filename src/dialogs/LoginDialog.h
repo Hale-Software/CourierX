@@ -3,15 +3,15 @@
 #include <QDialog>
 #include <QMessageBox>
 
-#include "Account.h"
-#include "GoogleOAuthClient.h"
+#include <libcourierx/models/account.h>
+#include <libcourierx/clients/google-oauth-client.h>
+
 
 class QLineEdit;
 class QComboBox;
 class QStackedWidget;
 class QPushButton;
 class QCheckBox;
-
 
 QT_BEGIN_NAMESPACE
 

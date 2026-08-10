@@ -23,6 +23,28 @@ target_sources(
         courierx
         PRIVATE
         forms/courierx.qrc
+        forms/AboutDialog.ui
+        forms/AccountsSettings.ui
+        forms/AddAccountDialog.ui
+        forms/AdvancedSettings.ui
+        forms/CalendarSettings.ui
+        forms/CalendarView.ui
+        forms/ContactsSettings.ui
+        forms/ContactView.ui
+        forms/DataFilesSettings.ui
+        forms/ErrorDialog.ui
+        forms/FeedbackDialog.ui
+        forms/GeneralSettings.ui
+        forms/HelpDialog.ui
         forms/LoginDialog.ui
+        forms/LogUploadDialog.ui
+        forms/LogViewerDialog.ui
+        forms/MailSettings.ui
+        forms/MainToolBar.ui
         forms/MainWindow.ui
+        forms/MessageView.ui
+        forms/ReleaseNotesDialog.ui
+        forms/SettingsDialog.ui
+        forms/TitleBar.ui
+        forms/UpdateDialog.ui
 )
