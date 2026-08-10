@@ -1,3 +1,19 @@
 target_sources(
         courierx PRIVATE
+        settings/AccountsSettings.cpp
+        settings/AccountsSettings.h
+        settings/AdvancedSettings.cpp
+        settings/AdvancedSettings.h
+        settings/CalendarSettings.cpp
+        settings/CalendarSettings.h
+        settings/ContactsSettings.cpp
+        settings/ContactsSettings.h
+        settings/DataFilesSettings.cpp
+        settings/DataFilesSettings.h
+        settings/GeneralSettings.cpp
+        settings/GeneralSettings.h
+        settings/MailSettings.cpp
+        settings/MailSettings.h
+        settings/SettingsDialog.cpp
+        settings/SettingsDialog.h
 )

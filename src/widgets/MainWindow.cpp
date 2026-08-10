@@ -4,6 +4,7 @@
 #include <QSplitter>
 #include <QListView>
 #include <QTextBrowser>
+#include <QPushButton>
 #include <QLabel>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -12,6 +13,9 @@
 #include <QStatusBar>
 #include <QMessageBox>
 #include <QTabWidget>
+#include <QStackedWidget>
+#include <QTreeView>
+#include <QIcon>
 #include <QDebug>
 
 #include <qglobal.h>
@@ -34,24 +38,32 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, QWidg
       m_databaseManager(dbManager)
 {
     ui->setupUi(this);
+    this->showMaximized();
 
     qInstallMessageHandler(Logger::messageHandler);
     globalRedirector = Logger::instance();
 
     connect(m_databaseManager, &DatabaseManager::databaseUpdated, this, &MainWindow::refreshEmailList);
 
-    ui->messageListView->setModel(m_mailModel);
-    ui->messageListView->setSelectionMode(QAbstractItemView::SingleSelection);
-    connect(ui->messageListView, &QAbstractItemView::activated, this, &MainWindow::onMessageSelected);
-    connect(ui->messageListView, &QAbstractItemView::clicked, this, &MainWindow::onMessageSelected);
+    ui->emailListView->setModel(m_mailModel);
+    ui->emailListView->setSelectionMode(QAbstractItemView::SingleSelection);
+    connect(ui->emailListView, &QAbstractItemView::activated, this, &MainWindow::onMessageSelected);
+    connect(ui->emailListView, &QAbstractItemView::clicked, this, &MainWindow::onMessageSelected);
 
-    connect(ui->actionAdd_Account, &QAction::triggered, this, &MainWindow::onAddAccount);
-    connect(ui->actionQuit, &QAction::triggered, this, &MainWindow::close);
+    connect(ui->settingsSideButton, &QPushButton::clicked, this, &MainWindow::onAddAccount);
+    //connect(ui->actionQuit, &QAction::triggered, this, &MainWindow::close);
 
-    ui->actionPlain_Text->setChecked(m_plainTextRenderer);
-    ui->actionHTML->setChecked(!m_plainTextRenderer);
-    connect(ui->actionPlain_Text, &QAction::triggered, this, &MainWindow::actionMessageRendererPlainText_Clicked);
-    connect(ui->actionHTML, &QAction::triggered, this, &MainWindow::actionMessageRendererHtml_Clicked);
+    //ui->actionPlain_Text->setChecked(m_plainTextRenderer);
+    //ui->actionHTML->setChecked(!m_plainTextRenderer);
+    connect(ui->messageRendererPlainTextButton, &QPushButton::clicked, this, &MainWindow::actionMessageRendererPlainText_Clicked);
+    connect(ui->messageRendererWebViewButton, &QPushButton::clicked, this, &MainWindow::actionMessageRendererHtml_Clicked);
+
+    if (m_plainTextRenderer)
+    {
+        ui->messageRendererPlainTextButton->setIcon(QIcon(":/icons/test-cyan.png"));
+    } else {
+        ui->messageRendererWebViewButton->setIcon(QIcon(":/icons/test-checked-cyan.png"));
+    }
 
     connect(m_imapClient, &ImapClient::connected, this, &MainWindow::onImapConnected);
     connect(m_imapClient, &ImapClient::loginSucceeded, this, &MainWindow::onLoginSucceeded);
@@ -65,6 +77,12 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, QWidg
     connect(m_cardDavClient, &CardDavClient::contactsReady, this, &MainWindow::onContactsReady);
     connect(m_cardDavClient, &CardDavClient::errorOccurred, this, &MainWindow::onContactsError);
 
+    m_systemTrayWidget = new SystemTrayWidget(this);
+    connect(m_systemTrayWidget, &SystemTrayWidget::clicked, this, &MainWindow::systemTrayClicked);
+    connect(m_systemTrayWidget, &SystemTrayWidget::openApplicationRequested, this, &MainWindow::systemTrayOpenApplicationRequested);
+    connect(m_systemTrayWidget, &SystemTrayWidget::quitApplicationRequested, this, &MainWindow::systemTrayQuitApplicationRequested);
+    m_systemTrayWidget->setVisibility(true);
+
     ui->statusbar->showMessage(tr("Not connected. Use File > Add Account to sign in."));
 }
 
@@ -73,8 +91,32 @@ MainWindow::~MainWindow()
     delete ui;
 }
 
-void MainWindow::refreshEmailList() {
+void MainWindow::refreshEmailList()
+{
 
+}
+
+void MainWindow::systemTrayClicked()
+{
+
+}
+
+void MainWindow::systemTrayOpenApplicationRequested()
+{
+    if (this->isMinimized()) {
+        this->showNormal();
+        this->activateWindow();
+        this->raise();
+    } else if (this->isHidden()) {
+        this->show();
+        this->activateWindow();
+        this->raise();
+    }
+}
+
+void MainWindow::systemTrayQuitApplicationRequested()
+{
+    emit quitApplication();
 }
 
 void MainWindow::onAddAccount()
@@ -134,9 +176,9 @@ void MainWindow::onMessageBodyReady(quint32 uid, const QString &body)
     const EmailMessage *msg = m_mailModel->messageByUid(uid);
     if (msg) {
         if (m_plainTextRenderer) {
-            ui->previewPane->setPlainText(body.isEmpty() ? tr("(empty message body)") : body);
+            ui->textBrowser->setPlainText(body.isEmpty() ? tr("(empty message body)") : body);
         } else {
-            ui->previewPane->setHtml(body.isEmpty() ? tr("(empty message body)") : body);
+            //ui->previewPane->setHtml(body.isEmpty() ? tr("(empty message body)") : body);
         }
     }
 }
@@ -192,40 +234,39 @@ void MainWindow::renderSelectedMessage()
 
     if (m_selectedMessage->bodyLoaded) {
         if (m_plainTextRenderer) {
-            ui->previewPane->setPlainText(m_selectedMessage->bodyPlain);
+            if (ui->emailStackedWidget->currentIndex() != 1)
+                ui->emailStackedWidget->setCurrentIndex(1);
+
+            ui->textBrowser->setPlainText(m_selectedMessage->bodyPlain);
         } else {
-            ui->previewPane->setHtml(m_selectedMessage->bodyPlain);
+            if (ui->emailStackedWidget->currentIndex() != 2)
+                ui->emailStackedWidget->setCurrentIndex(2);
+
+            //ui->previewPane->setHtml(m_selectedMessage->bodyPlain);
         }
     } else {
-        ui->previewPane->setPlainText(tr("Loading message..."));
+        ui->statusbar->showMessage(tr("Loading message body..."), 3000);
         m_imapClient->fetchMessageBody(m_selectedMessage->uid);
     }
 }
 
 void MainWindow::actionMessageRendererPlainText_Clicked()
 {
-    if (m_plainTextRenderer) {
-        ui->actionPlain_Text->setChecked(false);
-        ui->actionHTML->setChecked(true);
-        m_plainTextRenderer = false;
-    } else {
-        ui->actionPlain_Text->setChecked(true);
-        ui->actionHTML->setChecked(false);
+    if (!m_plainTextRenderer)
+    {
+        ui->messageRendererPlainTextButton->setIcon(QIcon(":/icons/test-cyan.png"));
+        ui->messageRendererWebViewButton->setIcon(QIcon(":/icons/test-checked-white.png"));
         m_plainTextRenderer = true;
+        renderSelectedMessage();
     }
-    renderSelectedMessage();
 }
 
 void MainWindow::actionMessageRendererHtml_Clicked()
 {
     if (m_plainTextRenderer) {
-        ui->actionPlain_Text->setChecked(false);
-        ui->actionHTML->setChecked(true);
+        ui->messageRendererPlainTextButton->setIcon(QIcon(":/icons/test-white.png"));
+        ui->messageRendererWebViewButton->setIcon(QIcon(":/icons/test-cyan.png"));
         m_plainTextRenderer = false;
-    } else {
-        ui->actionPlain_Text->setChecked(true);
-        ui->actionHTML->setChecked(false);
-        m_plainTextRenderer = true;
+        renderSelectedMessage();
     }
-    renderSelectedMessage();
 }

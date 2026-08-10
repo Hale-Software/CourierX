@@ -18,7 +18,7 @@ AlwaysBreakTemplateDeclarations: Yes
 BraceWrapping: 
   AfterCaseLabel: false
   AfterClass: true
-  AfterControlStatement: false
+  AfterControlStatement: Always
   AfterEnum: false
   AfterFunction: true
   AfterNamespace: false

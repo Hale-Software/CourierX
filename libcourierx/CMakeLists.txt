@@ -74,6 +74,7 @@ target_sources(
     libcourierx/models/email-message.h
     libcourierx/models/mail-list-model.h
     libcourierx/models/mail-provider.h
+    libcourierx/models/mime-part.h
 
     PRIVATE
     libcourierx/models/calendar-event-model.cpp

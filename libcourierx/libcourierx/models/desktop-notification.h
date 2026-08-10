@@ -5,11 +5,9 @@
 
 enum NotificationType
 {
-    Unknown,
     NewMail,
-    Information,
-    Warning,
-    Error
+    NetworkWarning,
+    NetworkConnectivityChange
 };
 
 struct DesktopNotification

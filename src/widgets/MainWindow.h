@@ -14,13 +14,18 @@
 #include <libcourierx/io/database-manager.h>
 
 #include "LoginDialog.h"
+#include "SystemTrayWidget.h"
 
 
 class QListView;
 class QTextBrowser;
+class QPushButton;
 class QLabel;
 class QStatusBar;
 class QTabWidget;
+class QStackedWidget;
+class QTreeView;
+class QIcon;
 class QDebug;
 
 QT_BEGIN_NAMESPACE
@@ -39,8 +44,14 @@ public:
     explicit MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, QWidget *parent = nullptr);
     ~MainWindow() override;
 
+signals:
+    void quitApplication();
+
 public slots:
     void refreshEmailList();
+    void systemTrayClicked();
+    void systemTrayOpenApplicationRequested();
+    void systemTrayQuitApplicationRequested();
 
 private slots:
     void onAddAccount();
@@ -63,6 +74,7 @@ private:
     void renderSelectedMessage();
 
     Ui::MainWindow *ui;
+    SystemTrayWidget *m_systemTrayWidget = nullptr;
     ImapClient *m_imapClient = nullptr;
     SmtpClient *m_smtpClient = nullptr;
     CalDavClient *m_calDavClient = nullptr;

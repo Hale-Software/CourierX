@@ -54,6 +54,10 @@ int main(int argc, char *argv[])
         QApplication::setQuitOnLastWindowClosed(false);
         MainWindow window(&dbManager, &imapClient);
 
+        QObject::connect(&window, &MainWindow::quitApplication, []() {
+           QApplication::quit();
+        });
+
         bool runInSystemTray = app.arguments().contains("--system-tray");
         if (!runInSystemTray) {
             window.show();

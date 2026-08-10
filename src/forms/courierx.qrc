@@ -1,7 +1,41 @@
 <RCC>
     <qresource prefix="">
+        <file>icons/calendar-black.png</file>
+        <file>icons/calendar-cyan.png</file>
+        <file>icons/calendar-white.png</file>
+        <file>icons/contact-book-black.png</file>
+        <file>icons/contact-book-cyan.png</file>
+        <file>icons/contact-book-white.png</file>
+        <file>icons/down-arrow-short-black.png</file>
+        <file>icons/down-arrow-short-cyan.png</file>
+        <file>icons/down-arrow-short-white.png</file>
         <file>icons/icon.ico</file>
         <file>icons/icon.png</file>
         <file>icons/icon_16x16.png</file>
+        <file>icons/left-arrow-short-black.png</file>
+        <file>icons/left-arrow-short-cyan.png</file>
+        <file>icons/left-arrow-short-white.png</file>
+        <file>icons/mail-black.png</file>
+        <file>icons/mail-cyan.png</file>
+        <file>icons/mail-white.png</file>
+        <file>icons/right-arrow-short-black.png</file>
+        <file>icons/right-arrow-short-cyan.png</file>
+        <file>icons/right-arrow-short-white.png</file>
+        <file>icons/settings-black.png</file>
+        <file>icons/settings-cyan.png</file>
+        <file>icons/settings-white.png</file>
+        <file>icons/system-tray-black.png</file>
+        <file>icons/system-tray-white.png</file>
+        <file>icons/system-tray-unread-black.png</file>
+        <file>icons/system-tray-unread-white.png</file>
+        <file>icons/test-black.png</file>
+        <file>icons/test-cyan.png</file>
+        <file>icons/test-white.png</file>
+        <file>icons/test-checked-black.png</file>
+        <file>icons/test-checked-cyan.png</file>
+        <file>icons/test-checked-white.png</file>
+        <file>icons/up-arrow-short-black.png</file>
+        <file>icons/up-arrow-short-cyan.png</file>
+        <file>icons/up-arrow-short-white.png</file>
     </qresource>
 </RCC>

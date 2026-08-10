@@ -17,15 +17,16 @@ public:
     explicit SystemTrayWidget(QWidget *parent = nullptr);
 
     void setVisibility(bool visible);
+    bool getHideWhenMinimized() const;
 
 signals:
     void clicked();
-    void hiding(bool hiding);
     void openApplicationRequested();
+    void quitApplicationRequested();
 
 public slots:
-    void showNotification(const DesktopNotification &notification);
-    void hasUnreadMailChanged(bool hasUnreadMail);
+    void showNotification(const DesktopNotification &notification) const;
+    void hasUnreadMailChanged(bool hasUnreadMail) const;
 
 private slots:
     void systemTray_Clicked(ActivationReason reason);
@@ -34,6 +35,7 @@ private slots:
     void showNewMailDesktopAlert_Changed(bool checked);
     void hideWhenMinimized_Changed(bool checked);
     void openApplication_Clicked();
+    void quitApplication_Clicked();
 
 private:
     void createContextMenu();
@@ -45,6 +47,7 @@ private:
     QAction *m_showNewMailDesktopAlertAction = nullptr;
     QAction *m_hideWhenMinimizedAction = nullptr;
     QAction *m_openApplicationAction = nullptr;
+    QAction *m_quitApplicationAction = nullptr;
 
     bool m_isVisible = false;
     bool m_hasUnreadMail = false;

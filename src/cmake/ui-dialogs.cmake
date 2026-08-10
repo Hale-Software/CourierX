@@ -1,5 +1,23 @@
 target_sources(
         courierx PRIVATE
+        dialogs/AboutDialog.cpp
+        dialogs/AboutDialog.h
+        dialogs/AddAccountDialog.cpp
+        dialogs/AddAccountDialog.h
+        dialogs/ErrorDialog.cpp
+        dialogs/ErrorDialog.h
+        dialogs/FeedbackDialog.cpp
+        dialogs/FeedbackDialog.h
+        dialogs/HelpDialog.cpp
+        dialogs/HelpDialog.h
         dialogs/LoginDialog.cpp
         dialogs/LoginDialog.h
+        dialogs/LogUploadDialog.cpp
+        dialogs/LogUploadDialog.h
+        dialogs/LogViewerDialog.cpp
+        dialogs/LogViewerDialog.h
+        dialogs/ReleaseNotesDialog.cpp
+        dialogs/ReleaseNotesDialog.h
+        dialogs/UpdateDialog.cpp
+        dialogs/UpdateDialog.h
 )
