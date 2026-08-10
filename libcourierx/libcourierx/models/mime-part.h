@@ -6,14 +6,25 @@
 #include <QMap>
 
 struct MimePart {
-    QString contentType;
-    QString contentDisposition;
-    QString filename;
-    QByteArray payload;
-    QList<MimePart> subParts;
+    QMap<QByteArray, QByteArray> headers;
+    QByteArray body;
+    QList<MimePart> subParts; // Child nodes for nested multiparts
 
-    bool isAttachment() const {
-        return contentDisposition.contains("attachment", Qt::CaseInsensitive);
+    bool isMultipart() const {
+        return headers.value("Content-Type").toLower().startsWith("multipart/");
+    }
+
+    QByteArray getBoundary() const {
+        QByteArray contentType = headers.value("Content-Type");
+        int boundaryIdx = contentType.indexOf("boundary=");
+        if (boundaryIdx != -1) {
+            QByteArray boundary = contentType.mid(boundaryIdx + 9);
+            if (boundary.startsWith('"')) {
+                boundary = boundary.mid(1, boundary.length() - 2); // Strip quotes
+            }
+            return boundary;
+        }
+        return QByteArray();
     }
 };
 

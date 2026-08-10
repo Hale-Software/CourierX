@@ -5,7 +5,8 @@
 
 
 ImapClient::ImapClient(DatabaseManager *dbManager, QObject *parent)
-    : QObject(parent), m_dbManager(dbManager)
+    : QObject(parent),
+      m_dbManager(dbManager)
 {
     connect(&m_socket, &QSslSocket::encrypted, this, &ImapClient::onEncrypted);
     connect(&m_socket, &QSslSocket::readyRead, this, &ImapClient::onReadyRead);
@@ -18,24 +19,53 @@ void ImapClient::connectAndLogin(const Account &account)
     m_account = account;
     m_state = State::Connecting;
     m_buffer.clear();
+    m_isIdling = false;
     m_socket.connectToHostEncrypted(account.imapHost, account.imapPort);
 }
 
 void ImapClient::fetchNewMail(int accountId, const QString &folderName)
 {
-    int lastUid = m_dbManager->getLastUid(accountId, folderName);
-    QString imapCommand = QString("UID FETCH %1:* (ENVELOPE)\r\n").arg(lastUid + 1);
+    if (m_state != State::Idle) {
+        emit errorOccurred(QStringLiteral("IMAP client busy"));
+        return;
+    }
 
-    //EmailRecord newEmail;
-    //newEmail.accountId = accountId;
-    //newEmail.folderName = folderName;
-    //newEmail.imapUid = parsedUid;
-    //newEmail.sender = parsedSender;
-    //newEmail.subject = parsedSubject;
-    //newEmail.dateReceived = parsedDate;
-    //newEmail.isRead = parsedIsRead;
+    m_newMailAccountId = accountId;
+    m_newMailFolder = folderName;
+    m_newMailLastUid = m_dbManager->getLastUid(accountId, folderName);
 
-    //m_dbManager->insertEmail(newEmail);
+    m_state = State::SelectingForNewMail;
+    sendCommand(QStringLiteral("SELECT %1").arg(folderName));
+}
+
+void ImapClient::enterIdleState()
+{
+    if (!m_socket.isOpen() || m_state != State::Idle || m_isIdling)
+        return;
+
+    // RFC 2177: IDLE is a tagged command like any other, but instead of an
+    // immediate tagged response the server sends a "+" continuation and
+    // then pushes untagged status updates (EXISTS/RECENT/EXPUNGE) for as
+    // long as the connection stays idle. The tagged completion only
+    // arrives after we send "DONE".
+    m_currentTag = nextTag();
+    sendRawLine(m_currentTag + QStringLiteral(" IDLE"));
+    m_state = State::Idling;
+    m_isIdling = true;
+    qCDebug(logIMAP) << "Sent IDLE command to IMAP server";
+}
+
+void ImapClient::exitIdleState()
+{
+    if (!m_isIdling)
+        return;
+
+    // No tag on DONE -- it terminates the still-open IDLE command, whose
+    // tagged completion (matching m_currentTag from enterIdleState) will
+    // arrive shortly after.
+    sendRawLine(QStringLiteral("DONE"));
+    m_isIdling = false;
+    qCDebug(logIMAP) << "Sent DONE to end IMAP IDLE";
 }
 
 void ImapClient::onEncrypted()
@@ -149,9 +179,27 @@ void ImapClient::processLine(const QByteArray &line, const QByteArray &literalPa
         return;
     }
 
+    // IDLE has its own response shape: a "+" continuation right after we
+    // send IDLE, then any number of untagged pushes until we send DONE,
+    // then a normal tagged completion for the original IDLE tag.
+    if (m_state == State::Idling) {
+        if (line.startsWith("+")) {
+            return; // "+ idling" -- nothing to do, server is now pushing updates
+        }
+        if (line.startsWith("* ")) {
+            handleIdleUntagged(line);
+            return;
+        }
+        if (line.startsWith(m_currentTag.toUtf8() + " ")) {
+            // Tagged completion for DONE -- IDLE session is over.
+            m_state = State::Idle;
+        }
+        return;
+    }
+
     // Untagged data during a FETCH (message list or body).
     if (line.startsWith("* ")) {
-        if (m_state == State::FetchingList)
+        if (m_state == State::FetchingList || m_state == State::FetchingNewMail)
             parseFetchListLine(line, literalPayload);
         else if (m_state == State::FetchingBody)
             parseFetchBodyLine(line, literalPayload);
@@ -163,6 +211,18 @@ void ImapClient::processLine(const QByteArray &line, const QByteArray &literalPa
         const bool ok = line.contains(" OK ") || line.endsWith(" OK");
         handleCommandComplete(ok, line);
     }
+}
+
+void ImapClient::handleIdleUntagged(const QByteArray &line)
+{
+    // "* <n> EXISTS" reports the mailbox's new total message count -- the
+    // standard signal that new mail showed up while idling. "* <n> RECENT"
+    // and other pushes (EXPUNGE, flag-update FETCH lines) don't by
+    // themselves mean new mail arrived, so they're not surfaced here.
+    static const QRegularExpression existsRe(QStringLiteral("^\\*\\s+(\\d+)\\s+EXISTS"));
+    const auto match = existsRe.match(QString::fromLatin1(line));
+    if (match.hasMatch())
+        emit newMailArrived(match.captured(1).toInt());
 }
 
 void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
@@ -195,6 +255,20 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
         }
         break;
 
+    case State::SelectingForNewMail:
+        if (ok) {
+            m_state = State::FetchingNewMail;
+            m_pendingMessages.clear();
+            const quint32 startUid = static_cast<quint32>(m_newMailLastUid) + 1;
+            sendCommand(QStringLiteral(
+                            "UID FETCH %1:* (FLAGS BODY.PEEK[HEADER.FIELDS (SUBJECT FROM TO DATE)])")
+                            .arg(startUid));
+        } else {
+            m_state = State::Idle;
+            emit errorOccurred(QStringLiteral("SELECT failed: %1").arg(QString::fromUtf8(statusLine)));
+        }
+        break;
+
     case State::FetchingList: {
         m_state = State::Idle;
         // Keep only the most recent N messages.
@@ -204,6 +278,39 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
         for (const auto &msg : result)
             m_cache.insert(msg.uid, msg);
         emit messageListReady(result);
+        break;
+    }
+
+    case State::FetchingNewMail: {
+        m_state = State::Idle;
+
+        // A UID FETCH for "lastUid+1:*" can legitimately return nothing,
+        // but some servers echo the highest existing UID even when it
+        // doesn't satisfy the range; guard against re-inserting anything
+        // we've already recorded.
+        int insertedCount = 0;
+        for (const EmailMessage &msg : std::as_const(m_pendingMessages)) {
+            if (msg.uid == 0 || msg.uid <= static_cast<quint32>(m_newMailLastUid))
+                continue;
+
+            EmailRecord record;
+            record.accountId = m_newMailAccountId;
+            record.folderName = m_newMailFolder;
+            record.imapUid = static_cast<int>(msg.uid);
+            record.sender = msg.from;
+            record.subject = msg.subject;
+            record.dateReceived = msg.date;
+            record.isRead = msg.seen;
+
+            if (m_dbManager->insertEmail(record))
+                ++insertedCount;
+
+            m_cache.insert(msg.uid, msg);
+        }
+
+        m_pendingMessages.clear();
+        if (insertedCount > 0)
+            emit newMailArrived(insertedCount);
         break;
     }
 
@@ -393,9 +500,12 @@ void ImapClient::fetchMessageBody(quint32 uid)
 void ImapClient::disconnectFromHost()
 {
     if (m_state != State::Disconnected) {
+        if (m_isIdling)
+            exitIdleState();
         sendCommand(QStringLiteral("LOGOUT"));
         m_socket.disconnectFromHost();
         m_state = State::Disconnected;
+        m_isIdling = false;
     }
 }
 

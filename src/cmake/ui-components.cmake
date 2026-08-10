@@ -11,6 +11,8 @@ target_sources(
         components/MessageView.cpp
         components/MessageView.h
         components/SpinBox.h
+        components/Spinner.cpp
+        components/Spinner.h
         components/TitleBar.cpp
         components/TitleBar.h
 )

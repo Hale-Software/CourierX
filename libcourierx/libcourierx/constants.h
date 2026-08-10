@@ -3,9 +3,6 @@
 #include <QString>
 
 // Google
-QString const CLIENT_ID = "410001791156-bcdf7827jeh5l1j027a9de13ircihltf.apps.googleusercontent.com";
-QString const CLIENT_SECRET = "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";
-
 QString const GOOGLE_IMAP_HOST_URL = "imap.gmail.com";
 quint16 const GOOGLE_IMAP_PORT = 993;
 QString const GOOGLE_SMTP_HOST_URL = "smtp.gmail.com";

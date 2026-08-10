@@ -6,6 +6,7 @@
 #include <QByteArray>
 #include <QMap>
 
+#include "../logger.h"
 #include "../models/account.h"
 #include "../models/email-message.h"
 #include "../io/database-manager.h"
@@ -26,6 +27,8 @@ public:
     void fetchMessageBody(quint32 uid);
     void disconnectFromHost();
     void fetchNewMail(int accountId, const QString &folderName);
+    void enterIdleState();
+    void exitIdleState();
 
 signals:
     void connected();
@@ -34,6 +37,7 @@ signals:
     void messageListReady(const QVector<EmailMessage> &messages);
     void messageBodyReady(quint32 uid, const QString &plainTextBody);
     void errorOccurred(const QString &message);
+    void newMailArrived(int totalEmails);
 
 private slots:
     void onEncrypted();
@@ -51,23 +55,22 @@ private:
         Idle,
         Selecting,
         FetchingList,
-        FetchingBody
+        FetchingBody,
+        SelectingForNewMail,
+        FetchingNewMail,
+        Idling
     };
 
     QString nextTag();
     void sendCommand(const QString &command);
-    void sendRawLine(const QString &line); // no tag prefix -- used for SASL continuations
+    void sendRawLine(const QString &line);
     void beginLogin();
-
-    // Consumes m_buffer, reassembling logical response lines and pulling
-    // out any IMAP literal ({N}) payload that appears on them, then hands
-    // each complete line + its (possibly empty) literal payload off to
-    // processLine().
     void processBuffer();
     void processLine(const QByteArray &line, const QByteArray &literalPayload);
     void parseFetchListLine(const QByteArray &line, const QByteArray &headerLiteral);
     void parseFetchBodyLine(const QByteArray &line, const QByteArray &bodyLiteral);
     void handleCommandComplete(bool ok, const QByteArray &statusLine);
+    void handleIdleUntagged(const QByteArray &line);
 
     QSslSocket m_socket;
     Account m_account;
@@ -77,7 +80,8 @@ private:
     QString m_currentTag;
     QByteArray m_buffer;
 
-    // In-progress logical line reassembly (see processBuffer()).
+    bool m_isIdling = false;
+
     QByteArray m_pendingLineText;
     QByteArray m_pendingLiteralPayload;
     int m_literalBytesRemaining = 0;
@@ -86,6 +90,10 @@ private:
     QMap<quint32, EmailMessage> m_cache;
     quint32 m_pendingBodyUid = 0;
     int m_requestedMaxCount = 50;
+
+    int m_newMailAccountId = -1;
+    QString m_newMailFolder;
+    int m_newMailLastUid = 0;
 
     DatabaseManager *m_dbManager;
 

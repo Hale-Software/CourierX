@@ -60,6 +60,9 @@ set(COURIERX_COMMENTS "A cross-platform email client for desktop.")
 set(COURIERX_LEGAL_COPYRIGHT "(C) Hale Software")
 set(COURIERX_CMAKE_VERSION 3.0.0)
 
+# Set variables from environment
+set(GOOGLE_CLIENT_ID "$ENV{GOOGLE_CLIENT_ID}" CACHE STRING "Google OAuth Client ID")
+set(GOOGLE_CLIENT_SECRET "$ENV{GOOGLE_CLIENT_SECRET}" CACHE STRING "Google OAuth Client Secret")
 
 # Configure default version strings
 set(_courierx_default_version "0" "0" "1")
@@ -71,6 +74,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/common")
 
 include(versionconfig)
 include(buildnumber)
+include(dependency_common)
 include(osconfig)
 #include(ccache)
 

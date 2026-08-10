@@ -8,10 +8,12 @@
 #include <libcourierx/clients/smtp-client.h>
 #include <libcourierx/clients/cal-dav-client.h>
 #include <libcourierx/clients/card-dav-client.h>
+#include <libcourierx/clients/google-oauth-client.h>
 #include <libcourierx/models/mail-list-model.h>
 #include <libcourierx/models/calendar-event-model.h>
 #include <libcourierx/models/contact-model.h>
 #include <libcourierx/io/database-manager.h>
+#include <libcourierx/io/account-manager.h>
 
 #include "LoginDialog.h"
 #include "SystemTrayWidget.h"
@@ -39,7 +41,6 @@ QT_END_NAMESPACE
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
-
 public:
     explicit MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, QWidget *parent = nullptr);
     ~MainWindow() override;
@@ -69,9 +70,16 @@ private slots:
     void actionMessageRendererPlainText_Clicked();
     void actionMessageRendererHtml_Clicked();
 
+    void onSavedAccountLoaded(const Account &account);
+    void onNoSavedAccount();
+    void onSilentRefreshSucceeded(const QString &newAccessToken, int expiresInSeconds);
+    void onSilentRefreshFailed(const QString &reason);
+    void onAccountSaveFailed(const QString &reason);
+
 private:
     void startOptionalSync();
     void renderSelectedMessage();
+    void startAutoLogin();
 
     Ui::MainWindow *ui;
     SystemTrayWidget *m_systemTrayWidget = nullptr;
@@ -79,11 +87,13 @@ private:
     SmtpClient *m_smtpClient = nullptr;
     CalDavClient *m_calDavClient = nullptr;
     CardDavClient *m_cardDavClient = nullptr;
+    GoogleOAuthClient *m_googleOAuthClient = nullptr;
     MailListModel *m_mailModel = nullptr;
     CalendarEventModel *m_calendarModel = nullptr;
     ContactModel *m_contactModel = nullptr;
     Account m_account;
     DatabaseManager *m_databaseManager = nullptr;
+    AccountManager *m_accountManager = nullptr;
     const EmailMessage *m_selectedMessage = nullptr;
 
     bool m_plainTextRenderer = true;

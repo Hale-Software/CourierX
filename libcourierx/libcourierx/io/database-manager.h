@@ -5,6 +5,8 @@
 #include <QString>
 #include <QDateTime>
 
+#include "../models/account.h"
+
 
 class QSqlQuery;
 class QSqlError;
@@ -24,11 +26,9 @@ struct EmailRecord {
     bool isRead = false;
 };
 
-
 class DatabaseManager : public QObject
 {
     Q_OBJECT
-
 public:
     explicit DatabaseManager(QObject *parent = nullptr);
     ~DatabaseManager() override;
@@ -37,11 +37,16 @@ public:
     int getLastUid(int accountId, const QString &folderName);
     bool insertEmail(const EmailRecord &email);
 
+    bool saveAccountMetadata(const Account &account);
+    bool loadAccountMetadata(Account &outAccount);
+    bool clearAccountMetadata();
+
 signals:
     void databaseUpdated();
 
 private:
     bool createTables();
+    bool migrateAccountsTable();
 
     QSqlDatabase m_db;
 

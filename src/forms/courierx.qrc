@@ -1,16 +1,33 @@
 <RCC>
     <qresource prefix="">
+        <file>icons/apple-fill-black.png</file>
+        <file>icons/apple-fill-white.png</file>
+        <file>icons/apple-white.png</file>
         <file>icons/calendar-black.png</file>
         <file>icons/calendar-cyan.png</file>
         <file>icons/calendar-white.png</file>
         <file>icons/contact-book-black.png</file>
         <file>icons/contact-book-cyan.png</file>
         <file>icons/contact-book-white.png</file>
+        <file>icons/courierx-icon.png</file>
+        <file>icons/courierx-icon-white.png</file>
         <file>icons/down-arrow-short-black.png</file>
         <file>icons/down-arrow-short-cyan.png</file>
         <file>icons/down-arrow-short-white.png</file>
+        <file>icons/envelope-black.png</file>
+        <file>icons/envelope-cyan.png</file>
+        <file>icons/envelope-green.png</file>
+        <file>icons/envelope-red.png</file>
+        <file>icons/envelope-white.png</file>
+        <file>icons/eye-closed-black.png</file>
+        <file>icons/eye-closed-white.png</file>
+        <file>icons/eye-open-black.png</file>
+        <file>icons/eye-open-white.png</file>
+        <file>icons/google.png</file>
+        <file>icons/icloud.png</file>
         <file>icons/icon.ico</file>
         <file>icons/icon.png</file>
+        <file>icons/icon-prototype.png</file>
         <file>icons/icon_16x16.png</file>
         <file>icons/left-arrow-short-black.png</file>
         <file>icons/left-arrow-short-cyan.png</file>
@@ -18,6 +35,9 @@
         <file>icons/mail-black.png</file>
         <file>icons/mail-cyan.png</file>
         <file>icons/mail-white.png</file>
+        <file>icons/microsoft-365.png</file>
+        <file>icons/microsoft-outlook.png</file>
+        <file>icons/microsoft-outlook-classic.png</file>
         <file>icons/right-arrow-short-black.png</file>
         <file>icons/right-arrow-short-cyan.png</file>
         <file>icons/right-arrow-short-white.png</file>

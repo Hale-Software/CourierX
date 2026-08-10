@@ -9,6 +9,7 @@
 
 #include "google-oauth-client.h"
 #include "../constants.h"
+#include <libcourierx/config.h>
 
 
 namespace {
@@ -69,16 +70,16 @@ GoogleOAuthClient::GoogleOAuthClient(QObject *parent)
 
 void GoogleOAuthClient::authorize(const bool includeCalendar, const bool includeContacts)
 {
-    if (CLIENT_ID.isEmpty()) {
+    if (QString(GOOGLE_CLIENT_ID).isEmpty()) {
         emit authorizationFailed(
             QStringLiteral("No Google OAuth client ID configured. See README.md."));
         return;
     }
 
     m_flow.setScope(buildScopes(includeCalendar, includeContacts));
-    m_flow.setClientIdentifier(CLIENT_ID);
-    if (!CLIENT_SECRET.isEmpty())
-        m_flow.setClientIdentifierSharedKey(CLIENT_SECRET);
+    m_flow.setClientIdentifier(QString(GOOGLE_CLIENT_ID));
+    if (!QString(GOOGLE_CLIENT_SECRET).isEmpty())
+        m_flow.setClientIdentifierSharedKey(QString(GOOGLE_CLIENT_SECRET));
 
     if (!m_replyHandler.isListening()) {
         emit authorizationFailed(
@@ -97,8 +98,8 @@ void GoogleOAuthClient::refreshAccessToken(const QString &refreshToken)
     request.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded");
 
     QUrlQuery params;
-    params.addQueryItem("client_id", CLIENT_ID);
-    params.addQueryItem("client_secret", CLIENT_SECRET);
+    params.addQueryItem("client_id", QString(GOOGLE_CLIENT_ID));
+    params.addQueryItem("client_secret", QString(GOOGLE_CLIENT_SECRET));
     params.addQueryItem("refresh_token", refreshToken);
     params.addQueryItem("grant_type", "refresh_token");
 

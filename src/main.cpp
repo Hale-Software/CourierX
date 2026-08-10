@@ -23,18 +23,18 @@ int main(int argc, char *argv[])
     QApplication::setOrganizationName(COURIERX_COMPANY_NAME);
     QApplication::setApplicationName(COURIERX_PRODUCT_NAME);
     QApplication::setApplicationVersion(COURIERX_VERSION_CANONICAL);
-
+/*
     QSettings settings("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", QSettings::NativeFormat);
     QString appName = QCoreApplication::applicationName();
     QString appPath = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
 
-    bool runOnStartup = true;
+    bool runOnStartup = false;
     if (runOnStartup) {
         settings.setValue(appName, appPath);
     } else {
         settings.remove(appName);
     }
-
+*/
     try {
         const QString uniqueKey = "CourierX.SingleInstance.Gatekeeper.v1";
         //SingleInstanceController instanceController(uniqueKey);

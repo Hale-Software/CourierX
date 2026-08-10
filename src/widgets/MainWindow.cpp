@@ -32,10 +32,12 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, QWidg
       m_smtpClient(new SmtpClient),
       m_calDavClient(new CalDavClient),
       m_cardDavClient(new CardDavClient),
+      m_googleOAuthClient(new GoogleOAuthClient(this)),
       m_mailModel(new MailListModel),
       m_calendarModel(new CalendarEventModel),
       m_contactModel(new ContactModel),
-      m_databaseManager(dbManager)
+      m_databaseManager(dbManager),
+      m_accountManager(new AccountManager(dbManager, this))
 {
     ui->setupUi(this);
     this->showMaximized();
@@ -51,10 +53,6 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, QWidg
     connect(ui->emailListView, &QAbstractItemView::clicked, this, &MainWindow::onMessageSelected);
 
     connect(ui->settingsSideButton, &QPushButton::clicked, this, &MainWindow::onAddAccount);
-    //connect(ui->actionQuit, &QAction::triggered, this, &MainWindow::close);
-
-    //ui->actionPlain_Text->setChecked(m_plainTextRenderer);
-    //ui->actionHTML->setChecked(!m_plainTextRenderer);
     connect(ui->messageRendererPlainTextButton, &QPushButton::clicked, this, &MainWindow::actionMessageRendererPlainText_Clicked);
     connect(ui->messageRendererWebViewButton, &QPushButton::clicked, this, &MainWindow::actionMessageRendererHtml_Clicked);
 
@@ -77,13 +75,20 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, QWidg
     connect(m_cardDavClient, &CardDavClient::contactsReady, this, &MainWindow::onContactsReady);
     connect(m_cardDavClient, &CardDavClient::errorOccurred, this, &MainWindow::onContactsError);
 
+    connect(m_accountManager, &AccountManager::accountLoaded, this, &MainWindow::onSavedAccountLoaded);
+    connect(m_accountManager, &AccountManager::noSavedAccountFound, this, &MainWindow::onNoSavedAccount);
+    connect(m_accountManager, &AccountManager::accountSaveFailed, this, &MainWindow::onAccountSaveFailed);
+    connect(m_googleOAuthClient, &GoogleOAuthClient::tokenRefreshed, this, &MainWindow::onSilentRefreshSucceeded);
+    connect(m_googleOAuthClient, &GoogleOAuthClient::tokenRefreshFailed, this, &MainWindow::onSilentRefreshFailed);
+
     m_systemTrayWidget = new SystemTrayWidget(this);
     connect(m_systemTrayWidget, &SystemTrayWidget::clicked, this, &MainWindow::systemTrayClicked);
     connect(m_systemTrayWidget, &SystemTrayWidget::openApplicationRequested, this, &MainWindow::systemTrayOpenApplicationRequested);
     connect(m_systemTrayWidget, &SystemTrayWidget::quitApplicationRequested, this, &MainWindow::systemTrayQuitApplicationRequested);
     m_systemTrayWidget->setVisibility(true);
 
-    ui->statusbar->showMessage(tr("Not connected. Use File > Add Account to sign in."));
+    ui->statusbar->showMessage(tr("Checking for a saved account..."));
+    startAutoLogin();
 }
 
 MainWindow::~MainWindow()
@@ -144,6 +149,7 @@ void MainWindow::onImapConnected()
 void MainWindow::onLoginSucceeded()
 {
     ui->statusbar->showMessage(tr("Signed in as %1").arg(m_account.emailAddress), 5000);
+    m_accountManager->saveAccount(m_account);
     m_imapClient->fetchMessageList(QStringLiteral("INBOX"), 50);
     startOptionalSync();
 }
@@ -210,6 +216,85 @@ void MainWindow::onContactsError(const QString &message)
     ui->statusbar->showMessage(tr("Contacts sync error: %1").arg(message), 8000);
 }
 
+void MainWindow::actionMessageRendererPlainText_Clicked()
+{
+    if (!m_plainTextRenderer)
+    {
+        ui->messageRendererPlainTextButton->setIcon(QIcon(":/icons/test-cyan.png"));
+        ui->messageRendererWebViewButton->setIcon(QIcon(":/icons/test-checked-white.png"));
+        m_plainTextRenderer = true;
+        renderSelectedMessage();
+    }
+}
+
+void MainWindow::actionMessageRendererHtml_Clicked()
+{
+    if (m_plainTextRenderer) {
+        ui->messageRendererPlainTextButton->setIcon(QIcon(":/icons/test-white.png"));
+        ui->messageRendererWebViewButton->setIcon(QIcon(":/icons/test-cyan.png"));
+        m_plainTextRenderer = false;
+        renderSelectedMessage();
+    }
+}
+
+void MainWindow::onSavedAccountLoaded(const Account &account)
+{
+    m_account = account;
+    setWindowTitle(QStringLiteral("%1 - %2").arg(tr("CourierX"), m_account.emailAddress));
+
+    if (m_account.provider == MailProvider::Gmail) {
+        // Access tokens are short-lived (~1 hour); assume it's stale by
+        // the next launch and refresh before ever touching IMAP.
+        ui->statusbar->showMessage(tr("Refreshing sign-in for %1...").arg(m_account.emailAddress));
+        m_googleOAuthClient->refreshAccessToken(m_account.oauthRefreshToken);
+    } else {
+        // iCloud app-specific passwords don't expire -- connect directly.
+        ui->statusbar->showMessage(tr("Signing in as %1...").arg(m_account.emailAddress));
+        m_imapClient->connectAndLogin(m_account);
+    }
+}
+
+void MainWindow::onNoSavedAccount()
+{
+    LoginDialog dialog(this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+
+    m_account = dialog.account();
+    if (!m_account.isValid()) {
+        QMessageBox::warning(this, tr("Invalid Account"), tr("The account you entered is invalid."));
+        return;
+    }
+
+    setWindowTitle(QStringLiteral("%1 - %2").arg(tr("CourierX"), m_account.emailAddress));
+    ui->statusbar->showMessage(tr("Connecting to %1...").arg(m_account.imapHost));
+    m_imapClient->connectAndLogin(m_account);
+}
+
+void MainWindow::onSilentRefreshSucceeded(const QString &newAccessToken, int expiresInSeconds)
+{
+    Q_UNUSED(expiresInSeconds);
+
+    m_account.oauthAccessToken = newAccessToken;
+    m_imapClient->connectAndLogin(m_account);
+}
+
+void MainWindow::onSilentRefreshFailed(const QString &reason)
+{
+    // The refresh token itself is invalid/revoked -- silently retrying
+    // won't help, so drop the saved account and ask for a fresh sign-in
+    // rather than repeating this failure on every future launch.
+    ui->statusbar->showMessage(tr("Saved sign-in expired (%1). Please sign in again.").arg(reason), 8000);
+    m_accountManager->clearSavedAccount();
+}
+
+void MainWindow::onAccountSaveFailed(const QString &reason)
+{
+    // Non-fatal: the current session is still fully functional, it just
+    // won't be remembered for next time.
+    ui->statusbar->showMessage(tr("Could not save account for next time: %1").arg(reason), 8000);
+}
+
 void MainWindow::startOptionalSync()
 {
     if (m_account.syncCalendar) {
@@ -250,23 +335,7 @@ void MainWindow::renderSelectedMessage()
     }
 }
 
-void MainWindow::actionMessageRendererPlainText_Clicked()
+void MainWindow::startAutoLogin()
 {
-    if (!m_plainTextRenderer)
-    {
-        ui->messageRendererPlainTextButton->setIcon(QIcon(":/icons/test-cyan.png"));
-        ui->messageRendererWebViewButton->setIcon(QIcon(":/icons/test-checked-white.png"));
-        m_plainTextRenderer = true;
-        renderSelectedMessage();
-    }
-}
-
-void MainWindow::actionMessageRendererHtml_Clicked()
-{
-    if (m_plainTextRenderer) {
-        ui->messageRendererPlainTextButton->setIcon(QIcon(":/icons/test-white.png"));
-        ui->messageRendererWebViewButton->setIcon(QIcon(":/icons/test-cyan.png"));
-        m_plainTextRenderer = false;
-        renderSelectedMessage();
-    }
+    m_accountManager->loadSavedAccount();
 }

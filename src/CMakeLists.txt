@@ -3,7 +3,10 @@ cmake_minimum_required(VERSION 3.28...3.30)
 add_executable(courierx)
 add_executable(COURIERX::courierx ALIAS courierx)
 
-target_link_libraries(courierx PRIVATE COURIERX::libcourierx)
+target_link_libraries(
+    courierx PRIVATE
+    COURIERX::libcourierx
+)
 
 target_include_directories(
     courierx PRIVATE

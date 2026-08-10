@@ -54,9 +54,11 @@ target_sources(
 target_sources(
     libcourierx
     PUBLIC
+    libcourierx/io/account-manager.h
     libcourierx/io/database-manager.h
 
     PRIVATE
+    libcourierx/io/account-manager.cpp
     libcourierx/io/database-manager.cpp
 )
 
@@ -88,10 +90,12 @@ target_sources(
     libcourierx
     PUBLIC
     libcourierx/parsers/icalendar-parser.h
+    libcourierx/parsers/mime-parser.h
     libcourierx/parsers/vcard-parser.h
 
     PRIVATE
     libcourierx/parsers/icalendar-parser.cpp
+    libcourierx/parsers/mime-parser.cpp
     libcourierx/parsers/vcard-parser.cpp
 )
 
@@ -100,6 +104,7 @@ target_sources(
     libcourierx
     PUBLIC
     libcourierx/util/crash-reporter.h
+    libcourierx/util/credential-store.h
     libcourierx/util/dav-common.h
     libcourierx/util/dav-xml.h
     libcourierx/util/oauth-utils.h
@@ -107,6 +112,7 @@ target_sources(
 
     PRIVATE
     libcourierx/util/crash-reporter.cpp
+    libcourierx/util/credential-store.cpp
     libcourierx/util/single-instance-controller.cpp
 )
 
@@ -116,6 +122,7 @@ target_link_libraries(
     Qt6::Network
     Qt6::NetworkAuth
     Qt6::Sql
+    qt6keychain
 )
 
 if (OS_WINDOWS)
