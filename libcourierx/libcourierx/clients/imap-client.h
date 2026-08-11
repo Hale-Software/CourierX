@@ -69,8 +69,8 @@ private:
     void sendRawLine(const QString &line);
     void beginLogin();
     void processBuffer();
-    void processLine(const QByteArray &line, const QByteArray &literalPayload);
-    void parseFetchListLine(const QByteArray &line, const QByteArray &headerLiteral);
+    void processLine(const QByteArray &line, const QVector<QByteArray> &literals);
+    void parseFetchListLine(const QByteArray &line, const QVector<QByteArray> &literals);
     void parseFetchBodyLine(const QByteArray &line, const QByteArray &bodyLiteral);
     void handleCommandComplete(bool ok, const QByteArray &statusLine);
     void handleIdleUntagged(const QByteArray &line);
@@ -89,6 +89,7 @@ private:
 
     QByteArray m_pendingLineText;
     QByteArray m_pendingLiteralPayload;
+    QVector<int> m_pendingLiteralLengths;
     int m_literalBytesRemaining = 0;
 
     QVector<EmailMessage> m_pendingMessages;

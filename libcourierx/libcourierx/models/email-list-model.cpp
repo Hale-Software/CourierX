@@ -38,6 +38,7 @@ QVariant EmailListModel::data(const QModelIndex &index, int role) const
         case UidRole:         return email.imapUid;
         case SenderRole:      return email.sender;
         case SubjectRole:     return email.subject;
+        case SnippetRole:     return email.snippet;
         case DateRole:        return email.dateReceived;
         case IsReadRole:      return email.isRead;
         default:              return QVariant();
@@ -51,6 +52,7 @@ QHash<int, QByteArray> EmailListModel::roleNames() const
     roles[UidRole] = "uid";
     roles[SenderRole] = "sender";
     roles[SubjectRole] = "subject";
+    roles[SnippetRole] = "snippet";
     roles[DateRole] = "date";
     roles[IsReadRole] = "isRead";
     return roles;
@@ -86,7 +88,7 @@ void EmailListModel::refresh()
     QSqlQuery query(db);
 
     query.prepare(R"(
-        SELECT email_id, account_id, folder_name, imap_uid, sender, subject, date_received, is_read
+        SELECT email_id, account_id, folder_name, imap_uid, sender, subject, snippet, date_received, is_read
         FROM emails
         WHERE account_id = :accId AND folder_name = :folder
         ORDER BY date_received DESC
@@ -104,8 +106,9 @@ void EmailListModel::refresh()
             record.imapUid = query.value(3).toInt();
             record.sender = query.value(4).toString();
             record.subject = query.value(5).toString();
-            record.dateReceived = QDateTime::fromString(query.value(6).toString(), Qt::ISODate);
-            record.isRead = query.value(7).toBool();
+            record.snippet = query.value(6).toString();
+            record.dateReceived = QDateTime::fromString(query.value(7).toString(), Qt::ISODate);
+            record.isRead = query.value(8).toBool();
 
             m_emails.append(record);
         }

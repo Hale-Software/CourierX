@@ -23,6 +23,7 @@
 #include <qglobal.h>
 
 #include "libcourierx/logger.h"
+#include "styles/MailListItemDelegate.h"
 
 
 static Logger* globalRedirector = nullptr;
@@ -55,6 +56,8 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, QWidg
     connect(m_databaseManager, &DatabaseManager::databaseUpdated, this, &MainWindow::refreshEmailList);
 
     ui->emailListView->setModel(m_emailListModel);
+    ui->emailListView->setItemDelegate(new MailListItemDelegate(this));
+    ui->emailListView->setAlternatingRowColors(false);
     ui->emailListView->setSelectionMode(QAbstractItemView::SingleSelection);
     connect(ui->emailListView, &QAbstractItemView::activated, this, &MainWindow::onMessageSelected);
     connect(ui->emailListView, &QAbstractItemView::clicked, this, &MainWindow::onMessageSelected);

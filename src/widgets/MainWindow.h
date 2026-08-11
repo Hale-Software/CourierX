@@ -20,6 +20,7 @@
 #include <libcourierx/io/database-manager.h>
 #include <libcourierx/io/account-manager.h>
 
+#include "MailListItemDelegate.h"
 #include "StatusBar.h"
 #include "LoginDialog.h"
 #include "SystemTrayWidget.h"

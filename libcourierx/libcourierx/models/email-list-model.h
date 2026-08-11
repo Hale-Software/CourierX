@@ -19,6 +19,7 @@ public:
         UidRole,
         SenderRole,
         SubjectRole,
+        SnippetRole,
         DateRole,
         IsReadRole
     };

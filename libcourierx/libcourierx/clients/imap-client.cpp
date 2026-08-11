@@ -118,102 +118,81 @@ void ImapClient::onReadyRead()
 void ImapClient::processBuffer()
 {
     for (;;) {
-        // Mid-literal: consume raw bytes regardless of their content (a
-        // header block or message body can itself contain "\r\n", so this
-        // must NOT be treated as line-oriented data).
         if (m_literalBytesRemaining > 0) {
             const int take = qMin(m_literalBytesRemaining, m_buffer.size());
             if (take == 0)
-                return; // no data yet
+                return;
             m_pendingLiteralPayload += m_buffer.left(take);
             m_buffer.remove(0, take);
             m_literalBytesRemaining -= take;
             if (m_literalBytesRemaining > 0)
-                return; // need more data before the literal is complete
-            continue;   // literal done; keep scanning the same logical line
+                return;
+            continue;
         }
 
         const int idx = m_buffer.indexOf("\r\n");
         if (idx == -1)
-            return; // incomplete line, wait for more data
+            return;
 
         const QByteArray segment = m_buffer.left(idx);
         m_buffer.remove(0, idx + 2);
 
-        // A segment ending in "{N}" or "{N+}" means N bytes of literal
-        // data immediately follow (RFC 3501 section 4.3) -- not another
-        // CRLF-terminated line.
         static const QRegularExpression literalRe(QStringLiteral("\\{(\\d+)\\+?\\}$"));
         const auto match = literalRe.match(QString::fromLatin1(segment));
         if (match.hasMatch()) {
             m_pendingLineText += segment;
             m_literalBytesRemaining = match.captured(1).toInt();
+            m_pendingLiteralLengths.push_back(m_literalBytesRemaining);
             continue;
         }
 
-        // Plain end of a logical line.
         m_pendingLineText += segment;
         const QByteArray text = m_pendingLineText;
-        const QByteArray literal = m_pendingLiteralPayload;
+
+        // Split the concatenated literal payload back into per-literal
+        // chunks using the lengths recorded as each {N} marker was seen.
+        QVector<QByteArray> literals;
+        int offset = 0;
+        for (int len : std::as_const(m_pendingLiteralLengths)) {
+            literals.push_back(m_pendingLiteralPayload.mid(offset, len));
+            offset += len;
+        }
+
         m_pendingLineText.clear();
         m_pendingLiteralPayload.clear();
-        processLine(text, literal);
+        m_pendingLiteralLengths.clear();
+        processLine(text, literals);
     }
 }
 
-void ImapClient::processLine(const QByteArray &line, const QByteArray &literalPayload)
+void ImapClient::processLine(const QByteArray &line, const QVector<QByteArray> &literals)
 {
-    // Untagged greeting -> proceed to authentication.
     if (m_state == State::AwaitingGreeting && line.startsWith("* OK")) {
         m_state = State::LoggingIn;
         beginLogin();
         return;
     }
 
-    // SASL continuation request during XOAUTH2, e.g. "+ " (success -- server
-    // is ready for the next step) or "+ <base64 error json>" (failure --
-    // server wants us to send an empty line to get the tagged NO/BAD).
     if (m_state == State::LoggingIn && line.startsWith("+")) {
         sendRawLine(QString());
         return;
     }
 
-    // IDLE has its own response shape: a "+" continuation right after we
-    // send IDLE, then any number of untagged pushes until we send DONE,
-    // then a normal tagged completion for the original IDLE tag.
     if (m_state == State::Idling) {
-        if (line.startsWith("+")) {
-            return; // "+ idling" -- nothing to do, server is now pushing updates
-        }
-        if (line.startsWith("* ")) {
-            handleIdleUntagged(line);
-            return;
-        }
-        if (line.startsWith(m_currentTag.toUtf8() + " ")) {
-            m_state = State::Idle;
-
-            if (m_pendingIdleAction) {
-                auto action = m_pendingIdleAction;
-                m_pendingIdleAction = nullptr;
-                action();
-            } else if (m_idleRefreshPending) {
-                m_idleRefreshPending = false;
-                fetchNewMail(m_idleAccountId, m_idleFolder);
-            }
-        }
+        if (line.startsWith("+")) return;
+        if (line.startsWith("* ")) { handleIdleUntagged(line); return; }
+        if (line.startsWith(m_currentTag.toUtf8() + " ")) m_state = State::Idle;
         return;
     }
 
-    // Untagged data during a FETCH (message list or body).
     if (line.startsWith("* ")) {
         if (m_state == State::FetchingList || m_state == State::FetchingNewMail)
-            parseFetchListLine(line, literalPayload);
+            parseFetchListLine(line, literals);
         else if (m_state == State::FetchingBody)
-            parseFetchBodyLine(line, literalPayload);
+            parseFetchBodyLine(line, literals.isEmpty() ? QByteArray() : literals.first());
         return;
     }
 
-    // Tagged completion response, e.g. "A0002 OK LOGIN completed".
     if (line.startsWith(m_currentTag.toUtf8() + " ")) {
         const bool ok = line.contains(" OK ") || line.endsWith(" OK");
         handleCommandComplete(ok, line);
@@ -257,7 +236,7 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
                 m_pendingMessages.clear();
                 const QString range = QStringLiteral("1:*");
                 sendCommand(QStringLiteral(
-                            "UID FETCH %1 (FLAGS BODY.PEEK[HEADER.FIELDS (SUBJECT FROM TO DATE)])")
+                            "UID FETCH %1 (FLAGS BODY.PEEK[HEADER.FIELDS (SUBJECT FROM TO DATE)] BODY.PEEK[TEXT]<0.200>)")
                             .arg(range));
             } else {
                 m_state = State::Idle;
@@ -271,7 +250,7 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
                 m_pendingMessages.clear();
                 const quint32 startUid = static_cast<quint32>(m_newMailLastUid) + 1;
                 sendCommand(QStringLiteral(
-                            "UID FETCH %1:* (FLAGS BODY.PEEK[HEADER.FIELDS (SUBJECT FROM TO DATE)])")
+                            "UID FETCH %1:* (FLAGS BODY.PEEK[HEADER.FIELDS (SUBJECT FROM TO DATE)] BODY.PEEK[TEXT]<0.200>)")
                             .arg(startUid));
             } else {
                 m_state = State::Idle;
@@ -309,6 +288,7 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
                 record.imapUid = static_cast<int>(msg.uid);
                 record.sender = msg.from;
                 record.subject = msg.subject;
+                record.snippet = msg.snippet;
                 record.dateReceived = msg.date;
                 record.isRead = msg.seen;
 
@@ -407,19 +387,8 @@ QString decodeMimeHeaderWord(const QString &raw)
 
 } // namespace
 
-void ImapClient::parseFetchListLine(const QByteArray &line, const QByteArray &headerLiteral)
+void ImapClient::parseFetchListLine(const QByteArray &line, const QVector<QByteArray> &literals)
 {
-    // Example wire data (unfolded across the literal-aware buffer):
-    // "* 12 FETCH (UID 145 FLAGS (\Seen) BODY[HEADER.FIELDS (SUBJECT FROM
-    //  TO DATE)] {87}" followed by 87 literal bytes of raw RFC 822 header
-    // text, then ")" to close the FETCH response. UID/FLAGS are parsed
-    // from `line`; Subject/From/Date come from `headerLiteral` since that
-    // is where the server actually put them.
-    //
-    // This is a heuristic parser sufficient for a scaffold, not a full
-    // IMAP response grammar parser -- it unfolds continuation lines and
-    // decodes RFC 2047 encoded-words, but doesn't handle every edge case
-    // (e.g. an encoded-word split across a fold boundary).
     static const QRegularExpression uidRe(QStringLiteral("UID (\\d+)"));
     static const QRegularExpression subjectRe(QStringLiteral("^Subject:\\s*(.*)$"),
                                                QRegularExpression::CaseInsensitiveOption
@@ -439,9 +408,31 @@ void ImapClient::parseFetchListLine(const QByteArray &line, const QByteArray &he
         msg.uid = uidMatch.captured(1).toUInt();
 
     if (msg.uid == 0)
-        return; // not a FETCH data line we recognize
+        return;
 
     msg.seen = text.contains(QStringLiteral("\\Seen"));
+
+    // Match each {N} literal marker to the label immediately preceding it
+    // in the raw line text ("BODY[HEADER.FIELDS...]" vs "BODY[TEXT...]")
+    // to know which literal is the header block and which is the snippet.
+    // NOTE: this assumes the server echoes response items in roughly the
+    // order they were requested, which real servers aren't strictly
+    // required to do (RFC 3501 doesn't mandate response ordering) -- true
+    // for the common servers this scaffold targets, not guaranteed in
+    // general.
+    QByteArray headerLiteral, snippetLiteral;
+    static const QRegularExpression markerRe(QStringLiteral("\\{(\\d+)\\+?\\}"));
+    auto markerIt = markerRe.globalMatch(text);
+    int literalIdx = 0;
+    while (markerIt.hasNext() && literalIdx < literals.size()) {
+        const auto m = markerIt.next();
+        const QByteArray preceding = line.left(m.capturedStart());
+        if (preceding.contains("HEADER.FIELDS"))
+            headerLiteral = literals.at(literalIdx);
+        else if (preceding.contains("BODY[TEXT"))
+            snippetLiteral = literals.at(literalIdx);
+        ++literalIdx;
+    }
 
     const QString headerText = unfoldHeaders(QString::fromUtf8(headerLiteral));
 
@@ -456,6 +447,13 @@ void ImapClient::parseFetchListLine(const QByteArray &line, const QByteArray &he
     auto dateMatch = dateRe.match(headerText);
     if (dateMatch.hasMatch())
         msg.date = QDateTime::fromString(dateMatch.captured(1).trimmed(), Qt::RFC2822Date);
+
+    // Collapse to a single line for the Outlook-style preview -- this is
+    // raw body text (no quoted-printable/charset decoding), fine for a
+    // simple plain-text preview, not a general MIME reader.
+    QString snippet = QString::fromUtf8(snippetLiteral);
+    snippet.replace(QRegularExpression(QStringLiteral("[\\r\\n]+")), QStringLiteral(" "));
+    msg.snippet = snippet.trimmed();
 
     m_pendingMessages.push_back(msg);
 }

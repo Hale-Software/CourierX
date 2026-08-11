@@ -42,7 +42,7 @@ bool DatabaseManager::initializeCache()
     if (!createTables())
         return false;
 
-    return migrateAccountsTable();
+    return migrateAccountsTable() && migrateEmailsTable();
 }
 
 int DatabaseManager::getLastUid(int accountId, const QString &folderName)
@@ -64,8 +64,8 @@ bool DatabaseManager::insertEmail(const EmailRecord &email)
     QSqlQuery query(m_db);
 
     query.prepare(R"(
-        INSERT INTO emails (account_id, folder_name, imap_uid, sender, subject, date_received, is_read)
-        VALUES (:accId, :folder, :uid, :sender, :subject, :date, :isRead)
+        INSERT INTO emails (account_id, folder_name, imap_uid, sender, subject, snippet, date_received, is_read)
+        VALUES (:accId, :folder, :uid, :sender, :subject, :snippet, :date, :isRead)
     )");
 
     query.bindValue(":accId", email.accountId);
@@ -73,7 +73,7 @@ bool DatabaseManager::insertEmail(const EmailRecord &email)
     query.bindValue(":uid", email.imapUid);
     query.bindValue(":sender", email.sender);
     query.bindValue(":subject", email.subject);
-
+    query.bindValue(":snippet", email.snippet);
     query.bindValue(":date", email.dateReceived.toString(Qt::ISODate));
     query.bindValue(":isRead", email.isRead);
 
@@ -209,6 +209,7 @@ bool DatabaseManager::createTables()
             imap_uid INTEGER,
             sender TEXT,
             subject TEXT,
+            snippet TEXT,
             date_received TEXT,
             is_read BOOLEAN,
             FOREIGN KEY(account_id) REFERENCES accounts(account_id)
@@ -261,5 +262,28 @@ bool DatabaseManager::migrateAccountsTable()
         }
     }
 
+    return true;
+}
+
+bool DatabaseManager::migrateEmailsTable()
+{
+    QSqlQuery pragma(m_db);
+    if (!pragma.exec(QStringLiteral("PRAGMA table_info(emails)"))) {
+        qCWarning(logFileSystem) << "Failed to inspect emails table: " << pragma.lastError().text();
+        return false;
+    }
+
+    QSet<QString> existingColumns;
+    while (pragma.next())
+        existingColumns.insert(pragma.value(1).toString());
+
+    if (existingColumns.contains(QStringLiteral("snippet")))
+        return true;
+
+    QSqlQuery alter(m_db);
+    if (!alter.exec(QStringLiteral("ALTER TABLE emails ADD COLUMN snippet TEXT"))) {
+        qCWarning(logFileSystem) << "Failed to add emails column snippet: " << alter.lastError().text();
+        return false;
+    }
     return true;
 }

@@ -14,6 +14,7 @@ target_include_directories(
     ${CMAKE_CURRENT_SOURCE_DIR}/dialogs
     ${CMAKE_CURRENT_SOURCE_DIR}/forms
     ${CMAKE_CURRENT_SOURCE_DIR}/settings
+    ${CMAKE_CURRENT_SOURCE_DIR}/styles
     ${CMAKE_CURRENT_SOURCE_DIR}/widgets
 )
 
@@ -23,6 +24,7 @@ include(cmake/ui-components.cmake)
 include(cmake/ui-dialogs.cmake)
 include(cmake/ui-qt.cmake)
 include(cmake/ui-settings.cmake)
+include(cmake/ui-styles.cmake)
 include(cmake/ui-widgets.cmake)
 
 configure_file(cmake/templates/config.h.in config.h)

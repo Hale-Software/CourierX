@@ -22,6 +22,7 @@ struct EmailRecord {
     int imapUid = 0;
     QString sender;
     QString subject;
+    QString snippet;
     QDateTime dateReceived;
     bool isRead = false;
 };
@@ -48,6 +49,7 @@ signals:
 private:
     bool createTables();
     bool migrateAccountsTable();
+    bool migrateEmailsTable();
 
     QSqlDatabase m_db;
 
