@@ -6,10 +6,13 @@
 #include <QByteArray>
 #include <QMap>
 
+#include <functional>
+
 #include "../logger.h"
 #include "../models/account.h"
 #include "../models/email-message.h"
 #include "../io/database-manager.h"
+#include "../parsers/mime-parser.h"
 #include "../util/oauth-utils.h"
 
 
@@ -27,7 +30,7 @@ public:
     void fetchMessageBody(quint32 uid);
     void disconnectFromHost();
     void fetchNewMail(int accountId, const QString &folderName);
-    void enterIdleState();
+    void enterIdleState(int accountId, const QString &folderName);
     void exitIdleState();
 
 signals:
@@ -35,7 +38,7 @@ signals:
     void loginSucceeded();
     void loginFailed(const QString &reason);
     void messageListReady(const QVector<EmailMessage> &messages);
-    void messageBodyReady(quint32 uid, const QString &plainTextBody);
+    void messageBodyReady(quint32 uid, const QString &plainTextBody, const QString &htmlBody, const QList<MimePart> &attachments);
     void errorOccurred(const QString &message);
     void newMailArrived(int totalEmails);
 
@@ -71,10 +74,12 @@ private:
     void parseFetchBodyLine(const QByteArray &line, const QByteArray &bodyLiteral);
     void handleCommandComplete(bool ok, const QByteArray &statusLine);
     void handleIdleUntagged(const QByteArray &line);
+    void maybeResumeIdle();
 
     QSslSocket m_socket;
     Account m_account;
     State m_state = State::Disconnected;
+    MimeParser m_mimeParser;
 
     int m_tagCounter = 0;
     QString m_currentTag;
@@ -96,5 +101,11 @@ private:
     int m_newMailLastUid = 0;
 
     DatabaseManager *m_dbManager;
+
+    bool m_idleModeEnabled = false;
+    int m_idleAccountId = -1;
+    QString m_idleFolder;
+    bool m_idleRefreshPending = false;
+    std::function<void()> m_pendingIdleAction;
 
 };

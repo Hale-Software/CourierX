@@ -35,6 +35,7 @@ QVariant EmailListModel::data(const QModelIndex &index, int role) const
     switch (role) {
         case Qt::DisplayRole: return email.subject; // Default standard text
         case IdRole:          return email.id;
+        case UidRole:         return email.imapUid;
         case SenderRole:      return email.sender;
         case SubjectRole:     return email.subject;
         case DateRole:        return email.dateReceived;
@@ -47,11 +48,20 @@ QHash<int, QByteArray> EmailListModel::roleNames() const
 {
     QHash<int, QByteArray> roles;
     roles[IdRole] = "id";
+    roles[UidRole] = "uid";
     roles[SenderRole] = "sender";
     roles[SubjectRole] = "subject";
     roles[DateRole] = "date";
     roles[IsReadRole] = "isRead";
     return roles;
+}
+
+quint32 EmailListModel::uidAt(int row) const
+{
+    if (row < 0 || row >= m_emails.size())
+        return 0;
+
+    return static_cast<quint32>(m_emails.at(row).imapUid);
 }
 
 void EmailListModel::loadFolder(int accountId, const QString &folderName)

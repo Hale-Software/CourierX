@@ -38,6 +38,10 @@
         <file>icons/microsoft-365.png</file>
         <file>icons/microsoft-outlook.png</file>
         <file>icons/microsoft-outlook-classic.png</file>
+        <file>icons/normal-view-black.png</file>
+        <file>icons/normal-view-white.png</file>
+        <file>icons/reading-view-black.png</file>
+        <file>icons/reading-view-white.png</file>
         <file>icons/right-arrow-short-black.png</file>
         <file>icons/right-arrow-short-cyan.png</file>
         <file>icons/right-arrow-short-white.png</file>
@@ -57,5 +61,8 @@
         <file>icons/up-arrow-short-black.png</file>
         <file>icons/up-arrow-short-cyan.png</file>
         <file>icons/up-arrow-short-white.png</file>
+        <file>icons/warning-black.png</file>
+        <file>icons/warning-orange.png</file>
+        <file>icons/warning-white.png</file>
     </qresource>
 </RCC>

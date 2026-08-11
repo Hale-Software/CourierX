@@ -20,8 +20,7 @@ set_target_properties(
 set_property(TARGET courierx APPEND PROPERTY AUTOUIC_SEARCH_PATHS forms)
 
 target_sources(
-        courierx
-        PRIVATE
+        courierx PRIVATE
         forms/courierx.qrc
         forms/AboutDialog.ui
         forms/AccountsSettings.ui
@@ -45,6 +44,7 @@ target_sources(
         forms/MessageView.ui
         forms/ReleaseNotesDialog.ui
         forms/SettingsDialog.ui
+        forms/StatusBar.ui
         forms/TitleBar.ui
         forms/UpdateDialog.ui
 )

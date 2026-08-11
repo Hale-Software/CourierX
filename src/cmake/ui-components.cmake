@@ -13,6 +13,8 @@ target_sources(
         components/SpinBox.h
         components/Spinner.cpp
         components/Spinner.h
+        components/StatusBar.cpp
+        components/StatusBar.h
         components/TitleBar.cpp
         components/TitleBar.h
 )

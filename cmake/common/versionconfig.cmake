@@ -8,12 +8,12 @@ set(_courierx_version_canonical ${_courierx_default_version})
 # Attempt to automatically discover expected CourierX version
 if(NOT DEFINED COURIERX_VERSION_OVERRIDE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
     execute_process(
-            COMMAND git describe --always --tags --dirty=-modified
-            OUTPUT_VARIABLE _courierx_version
-            ERROR_VARIABLE _git_describe_err
-            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-            RESULT_VARIABLE _courierx_version_result
-            OUTPUT_STRIP_TRAILING_WHITESPACE
+        COMMAND git describe --always --tags --dirty=-modified
+        OUTPUT_VARIABLE _courierx_version
+        ERROR_VARIABLE _git_describe_err
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        RESULT_VARIABLE _courierx_version_result
+        OUTPUT_STRIP_TRAILING_WHITESPACE
     )
 
     if(_git_describe_err)
@@ -26,11 +26,11 @@ if(NOT DEFINED COURIERX_VERSION_OVERRIDE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}
 elseif(DEFINED COURIERX_VERSION_OVERRIDE)
     if(COURIERX_VERSION_OVERRIDE MATCHES "([0-9]+)\\.([0-9]+)\\.([0-9]+).*")
         string(
-                REGEX REPLACE
-                "([0-9]+)\\.([0-9]+)\\.([0-9]+).*"
-                "\\1;\\2;\\3"
-                _courierx_version_canonical
-                ${COURIERX_VERSION_OVERRIDE}
+            REGEX REPLACE
+            "([0-9]+)\\.([0-9]+)\\.([0-9]+).*"
+            "\\1;\\2;\\3"
+            _courierx_version_canonical
+            ${COURIERX_VERSION_OVERRIDE}
         )
         set(_courierx_version ${COURIERX_VERSION_OVERRIDE})
     else()
@@ -57,17 +57,17 @@ string(REPLACE ";" "." COURIERX_VERSION "${_courierx_version}")
 
 if(COURIERX_RELEASE_CANDIDATE GREATER 0)
     message(
-            AUTHOR_WARNING
-            "******************************************************************************\n"
-            "  + CourierX - Release candidate detected, COURIERX_VERSION is now: ${COURIERX_VERSION}\n"
-            "******************************************************************************"
+        AUTHOR_WARNING
+        "******************************************************************************\n"
+        "  + CourierX - Release candidate detected, COURIERX_VERSION is now: ${COURIERX_VERSION}\n"
+        "******************************************************************************"
     )
 elseif(COURIERX_BETA GREATER 0)
     message(
-            AUTHOR_WARNING
-            "******************************************************************************\n"
-            "  + CourierX - Beta detected, COURIERX_VERSION is now: ${COURIERX_VERSION}\n"
-            "******************************************************************************"
+        AUTHOR_WARNING
+        "******************************************************************************\n"
+        "  + CourierX - Beta detected, COURIERX_VERSION is now: ${COURIERX_VERSION}\n"
+        "******************************************************************************"
     )
 endif()
 

@@ -39,6 +39,7 @@ public:
 
     bool saveAccountMetadata(const Account &account);
     bool loadAccountMetadata(Account &outAccount);
+    int findAccountId(const QString &emailAddress);
     bool clearAccountMetadata();
 
 signals:

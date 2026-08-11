@@ -9,6 +9,7 @@
 
 struct Account
 {
+    int id = -1;
     MailProvider provider = MailProvider::ICloud;
     QString displayName;
     QString emailAddress;

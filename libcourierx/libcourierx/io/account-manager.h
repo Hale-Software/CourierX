@@ -19,7 +19,7 @@ public:
     void clearSavedAccount();
 
 signals:
-    void accountSaved();
+    void accountSaved(const Account &account);
     void accountSaveFailed(const QString &reason);
     void accountLoaded(const Account &account);
     void noSavedAccountFound();
@@ -34,5 +34,6 @@ private:
     int m_pendingSecretOps = 0;
     bool m_pendingOpsFailed = false;
     Account m_workingAccount;
+    Account m_pendingSaveAccount;
 
 };

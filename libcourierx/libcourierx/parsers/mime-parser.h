@@ -17,5 +17,9 @@ public:
 
     QByteArray decodeBody(const QByteArray& rawBody, const QByteArray& encoding);
     MimePart parseMimeNode(const QByteArray& rawData);
+    ParsedEmail parseMessage(const QByteArray& rawMessage);
+
+private:
+    void collectBodies(const MimePart &part, ParsedEmail &out);
 
 };

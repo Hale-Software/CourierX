@@ -134,7 +134,7 @@ bool DatabaseManager::loadAccountMetadata(Account &outAccount)
 {
     QSqlQuery query(m_db);
     query.prepare(R"(
-        SELECT email_address, provider, display_name, imap_host, imap_port,
+        SELECT account_id, email_address, provider, display_name, imap_host, imap_port,
                smtp_host, smtp_port, sync_calendar, sync_contacts,
                caldav_url, carddav_url
         FROM accounts
@@ -149,19 +149,30 @@ bool DatabaseManager::loadAccountMetadata(Account &outAccount)
     if (!query.next())
         return false;
 
-    outAccount.emailAddress        = query.value(0).toString();
-    outAccount.provider            = static_cast<MailProvider>(query.value(1).toInt());
-    outAccount.displayName         = query.value(2).toString();
-    outAccount.imapHost            = query.value(3).toString();
-    outAccount.imapPort            = static_cast<quint16>(query.value(4).toUInt());
-    outAccount.smtpHost            = query.value(5).toString();
-    outAccount.smtpPort            = static_cast<quint16>(query.value(6).toUInt());
-    outAccount.syncCalendar        = query.value(7).toBool();
-    outAccount.syncContacts        = query.value(8).toBool();
-    outAccount.caldavWellKnownUrl  = query.value(9).toString();
-    outAccount.carddavWellKnownUrl = query.value(10).toString();
+    outAccount.id                  = query.value(0).toInt();
+    outAccount.emailAddress        = query.value(1).toString();
+    outAccount.provider            = static_cast<MailProvider>(query.value(2).toInt());
+    outAccount.displayName         = query.value(3).toString();
+    outAccount.imapHost            = query.value(4).toString();
+    outAccount.imapPort            = static_cast<quint16>(query.value(5).toUInt());
+    outAccount.smtpHost            = query.value(6).toString();
+    outAccount.smtpPort            = static_cast<quint16>(query.value(7).toUInt());
+    outAccount.syncCalendar        = query.value(8).toBool();
+    outAccount.syncContacts        = query.value(9).toBool();
+    outAccount.caldavWellKnownUrl  = query.value(10).toString();
+    outAccount.carddavWellKnownUrl = query.value(11).toString();
 
     return true;
+}
+
+int DatabaseManager::findAccountId(const QString &emailAddress)
+{
+    QSqlQuery query(m_db);
+    query.prepare(QStringLiteral("SELECT account_id FROM accounts WHERE email_address = :email"));
+    query.bindValue(":email", emailAddress);
+    if (query.exec() && query.next())
+        return query.value(0).toInt();
+    return -1;
 }
 
 bool DatabaseManager::clearAccountMetadata()

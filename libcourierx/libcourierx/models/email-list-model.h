@@ -16,6 +16,7 @@ class EmailListModel : public QAbstractListModel
 public:
     enum EmailRoles {
         IdRole = Qt::UserRole + 1,
+        UidRole,
         SenderRole,
         SubjectRole,
         DateRole,
@@ -28,6 +29,7 @@ public:
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
     void loadFolder(int accountId, const QString &folderName);
+    quint32 uidAt(int row) const;
 
 public slots:
     void refresh();

@@ -1,6 +1,9 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QEvent>
+#include <QCloseEvent>
+#include <QListWidgetItem>
 
 #include <libcourierx/logger.h>
 #include <libcourierx/models/account.h>
@@ -12,9 +15,12 @@
 #include <libcourierx/models/mail-list-model.h>
 #include <libcourierx/models/calendar-event-model.h>
 #include <libcourierx/models/contact-model.h>
+#include <libcourierx/models/email-list-model.h>
+#include <libcourierx/models/mime-part.h>
 #include <libcourierx/io/database-manager.h>
 #include <libcourierx/io/account-manager.h>
 
+#include "StatusBar.h"
 #include "LoginDialog.h"
 #include "SystemTrayWidget.h"
 
@@ -23,7 +29,6 @@ class QListView;
 class QTextBrowser;
 class QPushButton;
 class QLabel;
-class QStatusBar;
 class QTabWidget;
 class QStackedWidget;
 class QTreeView;
@@ -48,6 +53,9 @@ public:
 signals:
     void quitApplication();
 
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
 public slots:
     void refreshEmailList();
     void systemTrayClicked();
@@ -59,9 +67,9 @@ private slots:
     void onImapConnected();
     void onLoginSucceeded();
     void onLoginFailed(const QString &reason);
-    void onMessageListReady(const QVector<EmailMessage> &messages);
     void onMessageSelected(const QModelIndex &index);
-    void onMessageBodyReady(quint32 uid, const QString &body);
+    void onMessageBodyReady(quint32 uid, const QString &plainTextBody, const QString &htmlBody, const QList<MimePart> &attachments);
+    void onAttachmentActivated(QListWidgetItem *item);
     void onImapError(const QString &message);
     void onCalendarEventsReady(const QVector<CalendarEvent> &events);
     void onCalendarError(const QString &message);
@@ -75,14 +83,20 @@ private slots:
     void onSilentRefreshSucceeded(const QString &newAccessToken, int expiresInSeconds);
     void onSilentRefreshFailed(const QString &reason);
     void onAccountSaveFailed(const QString &reason);
+    void onNewMailArrived(int count);
 
 private:
     void startOptionalSync();
     void renderSelectedMessage();
+    void displayBody(const QString &plainBody, const QString &htmlBody);
+    void displayAttachments(const QList<MimePart> &attachments);
     void startAutoLogin();
+
+    bool m_runInBackground = false;
 
     Ui::MainWindow *ui;
     SystemTrayWidget *m_systemTrayWidget = nullptr;
+    StatusBar *m_statusBar = nullptr;
     ImapClient *m_imapClient = nullptr;
     SmtpClient *m_smtpClient = nullptr;
     CalDavClient *m_calDavClient = nullptr;
@@ -94,8 +108,13 @@ private:
     Account m_account;
     DatabaseManager *m_databaseManager = nullptr;
     AccountManager *m_accountManager = nullptr;
+    EmailListModel *m_emailListModel = nullptr;
     const EmailMessage *m_selectedMessage = nullptr;
 
     bool m_plainTextRenderer = true;
+    quint32 m_selectedUid = 0;
+    struct CachedBody { QString plain; QString html; QList<MimePart> attachments; };
+    QMap<quint32, CachedBody> m_bodyCache;
+    QList<MimePart> m_currentAttachments;
 
 };

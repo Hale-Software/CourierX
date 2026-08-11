@@ -1,4 +1,5 @@
 #include <QRegularExpression>
+#include <QStringDecoder>
 
 #include "mime-parser.h"
 
@@ -56,6 +57,37 @@ QByteArray decodeQuotedPrintable(const QByteArray &in)
     }
 
     return out;
+}
+
+// Pulls "charset=..." out of a Content-Type header value, e.g.
+// "text/html; charset=\"ISO-8859-1\"" -> "ISO-8859-1". Defaults to UTF-8
+// when absent, which covers the large majority of modern mail.
+QByteArray extractCharset(const QByteArray &contentType)
+{
+    const int idx = contentType.indexOf("charset=");
+    if (idx == -1)
+        return QByteArrayLiteral("UTF-8");
+
+    QByteArray cs = contentType.mid(idx + 8);
+    const int semicolon = cs.indexOf(';');
+    if (semicolon != -1)
+        cs = cs.left(semicolon);
+    cs = cs.trimmed();
+    if (cs.startsWith('"') && cs.endsWith('"') && cs.size() >= 2)
+        cs = cs.mid(1, cs.size() - 2);
+
+    return cs.isEmpty() ? QByteArrayLiteral("UTF-8") : cs;
+}
+
+// QStringDecoder replaces QTextCodec in Qt6. Falls back to UTF-8 for a
+// charset name it doesn't recognize (e.g. an unusual or malformed
+// declared charset) rather than dropping the part.
+QString decodeText(const QByteArray &bytes, const QByteArray &charset)
+{
+    QStringDecoder decoder(charset.constData());
+    if (!decoder.isValid())
+        decoder = QStringDecoder(QStringDecoder::Utf8);
+    return decoder(bytes);
 }
 
 } // namespace
@@ -143,4 +175,43 @@ MimePart MimeParser::parseMimeNode(const QByteArray &rawData)
     }
 
     return part;
+}
+
+void MimeParser::collectBodies(const MimePart &part, ParsedEmail &out)
+{
+    if (part.isMultipart()) {
+        // multipart/alternative, multipart/mixed, multipart/related --
+        // treated the same way here: just recurse into every child and
+        // take the first text/plain and first text/html found anywhere
+        // in the tree. Good enough for the common cases, but doesn't
+        // respect multipart/alternative's "later parts are the preferred
+        // rendering" ordering rule, and doesn't associate
+        // multipart/related inline images with their cid: references.
+        for (const MimePart &sub : part.subParts)
+            collectBodies(sub, out);
+        return;
+    }
+
+    const QByteArray contentType = part.headers.value("Content-Type").toLower();
+    const QByteArray charset = extractCharset(part.headers.value("Content-Type"));
+
+    if (contentType.startsWith("text/plain")) {
+        if (out.plainTextBody.isEmpty())
+            out.plainTextBody = decodeText(part.body, charset);
+    } else if (contentType.startsWith("text/html")) {
+        if (out.htmlBody.isEmpty())
+            out.htmlBody = decodeText(part.body, charset);
+    } else if (!contentType.isEmpty()) {
+        // Anything else (images, PDFs, etc.) -- collected but not
+        // otherwise handled; no download/save UI yet.
+        out.attachments.append(part);
+    }
+}
+
+ParsedEmail MimeParser::parseMessage(const QByteArray &rawMessage)
+{
+    ParsedEmail result;
+    const MimePart root = parseMimeNode(rawMessage);
+    collectBodies(root, result);
+    return result;
 }

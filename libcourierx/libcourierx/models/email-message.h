@@ -2,6 +2,10 @@
 
 #include <QString>
 #include <QDateTime>
+#include <QList>
+
+#include "mime-part.h"
+
 
 struct EmailMessage
 {
@@ -10,8 +14,10 @@ struct EmailMessage
     QString from;
     QString to;
     QDateTime date;
-    QString snippet;   // short preview text
-    QString bodyPlain; // populated lazily when the message is opened
+    QString snippet;
+    QString bodyPlain;
+    QString bodyHtml;
+    QList<MimePart> attachments;
     bool seen = false;
     bool bodyLoaded = false;
 };

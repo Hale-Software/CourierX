@@ -38,16 +38,15 @@ void ImapClient::fetchNewMail(int accountId, const QString &folderName)
     sendCommand(QStringLiteral("SELECT %1").arg(folderName));
 }
 
-void ImapClient::enterIdleState()
+void ImapClient::enterIdleState(int accountId, const QString &folderName)
 {
+    m_idleModeEnabled = true;
+    m_idleAccountId = accountId;
+    m_idleFolder = folderName;
+
     if (!m_socket.isOpen() || m_state != State::Idle || m_isIdling)
         return;
 
-    // RFC 2177: IDLE is a tagged command like any other, but instead of an
-    // immediate tagged response the server sends a "+" continuation and
-    // then pushes untagged status updates (EXISTS/RECENT/EXPUNGE) for as
-    // long as the connection stays idle. The tagged completion only
-    // arrives after we send "DONE".
     m_currentTag = nextTag();
     sendRawLine(m_currentTag + QStringLiteral(" IDLE"));
     m_state = State::Idling;
@@ -191,8 +190,16 @@ void ImapClient::processLine(const QByteArray &line, const QByteArray &literalPa
             return;
         }
         if (line.startsWith(m_currentTag.toUtf8() + " ")) {
-            // Tagged completion for DONE -- IDLE session is over.
             m_state = State::Idle;
+
+            if (m_pendingIdleAction) {
+                auto action = m_pendingIdleAction;
+                m_pendingIdleAction = nullptr;
+                action();
+            } else if (m_idleRefreshPending) {
+                m_idleRefreshPending = false;
+                fetchNewMail(m_idleAccountId, m_idleFolder);
+            }
         }
         return;
     }
@@ -213,117 +220,123 @@ void ImapClient::processLine(const QByteArray &line, const QByteArray &literalPa
     }
 }
 
+void ImapClient::maybeResumeIdle()
+{
+    if (m_idleModeEnabled && m_state == State::Idle && !m_pendingIdleAction)
+        enterIdleState(m_idleAccountId, m_idleFolder);
+}
+
 void ImapClient::handleIdleUntagged(const QByteArray &line)
 {
-    // "* <n> EXISTS" reports the mailbox's new total message count -- the
-    // standard signal that new mail showed up while idling. "* <n> RECENT"
-    // and other pushes (EXPUNGE, flag-update FETCH lines) don't by
-    // themselves mean new mail arrived, so they're not surfaced here.
     static const QRegularExpression existsRe(QStringLiteral("^\\*\\s+(\\d+)\\s+EXISTS"));
-    const auto match = existsRe.match(QString::fromLatin1(line));
-    if (match.hasMatch())
-        emit newMailArrived(match.captured(1).toInt());
+    if (existsRe.match(QString::fromLatin1(line)).hasMatch()) {
+        m_idleRefreshPending = true;
+        exitIdleState();
+    }
 }
 
 void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
 {
     switch (m_state) {
-    case State::LoggingIn:
-        if (ok) {
-            m_state = State::Idle;
-            emit loginSucceeded();
-        } else {
-            m_state = State::Idle;
-            emit loginFailed(QString::fromUtf8(statusLine));
-        }
-        break;
+        case State::LoggingIn:
+            if (ok) {
+                m_state = State::Idle;
+                emit loginSucceeded();
+            } else {
+                m_state = State::Idle;
+                emit loginFailed(QString::fromUtf8(statusLine));
+            }
+            break;
 
-    case State::Selecting:
-        if (ok) {
-            // Now that the mailbox is selected, request the most recent
-            // messages. Real code should track EXISTS/UIDNEXT from the
-            // SELECT response instead of hardcoding a UID range.
-            m_state = State::FetchingList;
-            m_pendingMessages.clear();
-            const QString range = QStringLiteral("1:*");
-            sendCommand(QStringLiteral(
+        case State::Selecting:
+            if (ok) {
+                // Now that the mailbox is selected, request the most recent
+                // messages. Real code should track EXISTS/UIDNEXT from the
+                // SELECT response instead of hardcoding a UID range.
+                m_state = State::FetchingList;
+                m_pendingMessages.clear();
+                const QString range = QStringLiteral("1:*");
+                sendCommand(QStringLiteral(
                             "UID FETCH %1 (FLAGS BODY.PEEK[HEADER.FIELDS (SUBJECT FROM TO DATE)])")
                             .arg(range));
-        } else {
-            m_state = State::Idle;
-            emit errorOccurred(QStringLiteral("SELECT failed: %1").arg(QString::fromUtf8(statusLine)));
-        }
-        break;
+            } else {
+                m_state = State::Idle;
+                emit errorOccurred(QStringLiteral("SELECT failed: %1").arg(QString::fromUtf8(statusLine)));
+            }
+            break;
 
-    case State::SelectingForNewMail:
-        if (ok) {
-            m_state = State::FetchingNewMail;
-            m_pendingMessages.clear();
-            const quint32 startUid = static_cast<quint32>(m_newMailLastUid) + 1;
-            sendCommand(QStringLiteral(
+        case State::SelectingForNewMail:
+            if (ok) {
+                m_state = State::FetchingNewMail;
+                m_pendingMessages.clear();
+                const quint32 startUid = static_cast<quint32>(m_newMailLastUid) + 1;
+                sendCommand(QStringLiteral(
                             "UID FETCH %1:* (FLAGS BODY.PEEK[HEADER.FIELDS (SUBJECT FROM TO DATE)])")
                             .arg(startUid));
-        } else {
+            } else {
+                m_state = State::Idle;
+                emit errorOccurred(QStringLiteral("SELECT failed: %1").arg(QString::fromUtf8(statusLine)));
+            }
+            break;
+
+        case State::FetchingList: {
             m_state = State::Idle;
-            emit errorOccurred(QStringLiteral("SELECT failed: %1").arg(QString::fromUtf8(statusLine)));
-        }
-        break;
-
-    case State::FetchingList: {
-        m_state = State::Idle;
-        // Keep only the most recent N messages.
-        QVector<EmailMessage> result = m_pendingMessages;
-        if (result.size() > m_requestedMaxCount)
-            result = result.mid(result.size() - m_requestedMaxCount);
-        for (const auto &msg : result)
-            m_cache.insert(msg.uid, msg);
-        emit messageListReady(result);
-        break;
-    }
-
-    case State::FetchingNewMail: {
-        m_state = State::Idle;
-
-        // A UID FETCH for "lastUid+1:*" can legitimately return nothing,
-        // but some servers echo the highest existing UID even when it
-        // doesn't satisfy the range; guard against re-inserting anything
-        // we've already recorded.
-        int insertedCount = 0;
-        for (const EmailMessage &msg : std::as_const(m_pendingMessages)) {
-            if (msg.uid == 0 || msg.uid <= static_cast<quint32>(m_newMailLastUid))
-                continue;
-
-            EmailRecord record;
-            record.accountId = m_newMailAccountId;
-            record.folderName = m_newMailFolder;
-            record.imapUid = static_cast<int>(msg.uid);
-            record.sender = msg.from;
-            record.subject = msg.subject;
-            record.dateReceived = msg.date;
-            record.isRead = msg.seen;
-
-            if (m_dbManager->insertEmail(record))
-                ++insertedCount;
-
-            m_cache.insert(msg.uid, msg);
+            // Keep only the most recent N messages.
+            QVector<EmailMessage> result = m_pendingMessages;
+            if (result.size() > m_requestedMaxCount)
+                result = result.mid(result.size() - m_requestedMaxCount);
+            for (const auto &msg : result)
+                m_cache.insert(msg.uid, msg);
+            emit messageListReady(result);
+            break;
         }
 
-        m_pendingMessages.clear();
-        if (insertedCount > 0)
-            emit newMailArrived(insertedCount);
-        break;
-    }
+        case State::FetchingNewMail: {
+            m_state = State::Idle;
 
-    case State::FetchingBody: {
-        m_state = State::Idle;
-        auto it = m_cache.find(m_pendingBodyUid);
-        const QString body = (it != m_cache.end()) ? it->bodyPlain : QString();
-        emit messageBodyReady(m_pendingBodyUid, body);
-        break;
-    }
+            // A UID FETCH for "lastUid+1:*" can legitimately return nothing,
+            // but some servers echo the highest existing UID even when it
+            // doesn't satisfy the range; guard against re-inserting anything
+            // we've already recorded.
+            int insertedCount = 0;
+            for (const EmailMessage &msg : std::as_const(m_pendingMessages)) {
+                if (msg.uid == 0 || msg.uid <= static_cast<quint32>(m_newMailLastUid))
+                    continue;
 
-    default:
-        break;
+                EmailRecord record;
+                record.accountId = m_newMailAccountId;
+                record.folderName = m_newMailFolder;
+                record.imapUid = static_cast<int>(msg.uid);
+                record.sender = msg.from;
+                record.subject = msg.subject;
+                record.dateReceived = msg.date;
+                record.isRead = msg.seen;
+
+                if (m_dbManager->insertEmail(record))
+                    ++insertedCount;
+
+                m_cache.insert(msg.uid, msg);
+            }
+
+            m_pendingMessages.clear();
+            if (insertedCount > 0)
+                emit newMailArrived(insertedCount);
+            break;
+        }
+
+        case State::FetchingBody: {
+            m_state = State::Idle;
+            auto it = m_cache.find(m_pendingBodyUid);
+            const QString plain = (it != m_cache.end()) ? it->bodyPlain : QString();
+            const QString html  = (it != m_cache.end()) ? it->bodyHtml  : QString();
+            const QList<MimePart> attachments = (it != m_cache.end()) ? it->attachments : QList<MimePart>();
+            emit messageBodyReady(m_pendingBodyUid, plain, html, attachments);
+            maybeResumeIdle();
+            break;
+        }
+
+        default:
+            break;
     }
 }
 
@@ -447,31 +460,31 @@ void ImapClient::parseFetchListLine(const QByteArray &line, const QByteArray &he
     m_pendingMessages.push_back(msg);
 }
 
-void ImapClient::parseFetchBodyLine(const QByteArray &line, const QByteArray &bodyLiteral)
+void ImapClient::parseFetchBodyLine(const QByteArray &line, const QByteArray &rawMessageLiteral)
 {
-    // "* 12 FETCH (UID 145 BODY[TEXT] {N}" followed by N literal bytes of
-    // message body text, then ")". As with the header fetch, the payload
-    // we actually want is in `bodyLiteral`, not `line`.
-    //
-    // NOTE: this stores the raw literal bytes as-is. It does not decode
-    // Content-Transfer-Encoding (quoted-printable/base64), does not pick
-    // the right part out of a multipart body, and does not apply a
-    // declared charset -- fine for a simple text/plain message, not a
-    // general MIME reader. See README.md TODOs.
     static const QRegularExpression uidRe(QStringLiteral("UID (\\d+)"));
     const auto match = uidRe.match(QString::fromUtf8(line));
     if (!match.hasMatch())
         return;
 
     const quint32 uid = match.captured(1).toUInt();
-    EmailMessage &entry = m_cache[uid]; // inserts a default entry if not already cached
+    const ParsedEmail parsed = m_mimeParser.parseMessage(rawMessageLiteral);
+
+    EmailMessage &entry = m_cache[uid];
     entry.uid = uid;
-    entry.bodyPlain = QString::fromUtf8(bodyLiteral);
+    entry.bodyPlain = parsed.plainTextBody;
+    entry.bodyHtml = parsed.htmlBody;
+    entry.attachments = parsed.attachments;   // NEW
     entry.bodyLoaded = true;
 }
 
 void ImapClient::fetchMessageList(const QString &folder, int maxCount)
 {
+    if (m_isIdling) {
+        m_pendingIdleAction = [this, folder, maxCount]() { fetchMessageList(folder, maxCount); };
+        exitIdleState();
+        return;
+    }
     if (m_state != State::Idle) {
         emit errorOccurred(QStringLiteral("IMAP client busy"));
         return;
@@ -483,18 +496,24 @@ void ImapClient::fetchMessageList(const QString &folder, int maxCount)
 
 void ImapClient::fetchMessageBody(quint32 uid)
 {
+    if (m_isIdling) {
+        m_pendingIdleAction = [this, uid]() { fetchMessageBody(uid); };
+        exitIdleState();
+        return;
+    }
     if (m_state != State::Idle) {
         emit errorOccurred(QStringLiteral("IMAP client busy"));
         return;
     }
     m_pendingBodyUid = uid;
     m_state = State::FetchingBody;
-    sendCommand(QStringLiteral("UID FETCH %1 (BODY.PEEK[TEXT])").arg(uid));
-    // Response is parsed by parseFetchBodyLine() and stored into m_cache;
-    // handleCommandComplete() reads it back out once the tagged completion
-    // arrives. Still no MIME decoding (multipart/quoted-printable/base64/
-    // charset) -- fine for a simple text/plain message, not a general
-    // MIME reader. See README.md TODOs.
+    // BODY.PEEK[] (not BODY.PEEK[TEXT]) fetches the full raw message
+    // including headers -- MimeParser needs the headers to find
+    // Content-Type/boundary for multipart messages. Costs more bytes on
+    // the wire than fetching just the text part; a BODYSTRUCTURE-driven
+    // fetch of only the needed part(s) would be the "proper" way, but
+    // that's real added complexity for a later pass.
+    sendCommand(QStringLiteral("UID FETCH %1 (BODY.PEEK[])").arg(uid));
 }
 
 void ImapClient::disconnectFromHost()
@@ -506,6 +525,9 @@ void ImapClient::disconnectFromHost()
         m_socket.disconnectFromHost();
         m_state = State::Disconnected;
         m_isIdling = false;
+        m_idleModeEnabled = false;
+        m_idleAccountId = -1;
+        m_pendingIdleAction = nullptr;
     }
 }
 

@@ -10,44 +10,20 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG ${CMAKE_BINARY_DIR}/bin)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE ${CMAKE_BINARY_DIR}/bin)
+
 if(MSVC)
     add_compile_options(/Zc:__cplusplus /permissive-)
 endif()
 
-# Map fallback configurations for optimized build configurations
-# gersemi: off
-set(
-        CMAKE_MAP_IMPORTED_CONFIG_RELWITHDEBINFO
-        RelWithDebInfo
-        Release
-        MinSizeRel
-        None
-        ""
-)
-set(
-        CMAKE_MAP_IMPORTED_CONFIG_MINSIZEREL
-        MinSizeRel
-        Release
-        RelWithDebInfo
-        None
-        ""
-)
-set(
-        CMAKE_MAP_IMPORTED_CONFIG_RELEASE
-        Release
-        RelWithDebInfo
-        MinSizeRel
-        None
-        ""
-)
-# gersemi: on
-
 # Prohibit in-source builds
 if("${CMAKE_CURRENT_BINARY_DIR}" STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}")
     message(
-            FATAL_ERROR
-            "In-source builds of CourierX are not supported. "
-            "Specify a build directory via 'cmake -S <SOURCE DIRECTORY> -B <BUILD_DIRECTORY>' instead."
+        FATAL_ERROR
+        "In-source builds of CourierX are not supported. "
+        "Specify a build directory via 'cmake -S <SOURCE DIRECTORY> -B <BUILD_DIRECTORY>' instead."
     )
     file(REMOVE_RECURSE "${CMAKE_CURRENT_SOURCE_DIR}/CMakeCache.txt" "${CMAKE_CURRENT_SOURCE_DIR}/CMakeFiles")
 endif()
@@ -76,7 +52,6 @@ include(versionconfig)
 include(buildnumber)
 include(dependency_common)
 include(osconfig)
-#include(ccache)
 
 # Enable default inclusion of targets' source and binary directory
 set(CMAKE_INCLUDE_CURRENT_DIR TRUE)

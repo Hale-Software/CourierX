@@ -22,7 +22,7 @@ AccountManager::AccountManager(DatabaseManager *dbManager, QObject *parent)
         if (m_pendingOpsFailed)
             emit accountSaveFailed(tr("Could not write credentials to the system keychain."));
         else
-            emit accountSaved();
+            emit accountSaved(m_pendingSaveAccount);
     });
 
     connect(m_credentialStore, &CredentialStore::readFinished, this, [this](const QString &, const QString &secretName, const QString &value, bool ok) {
@@ -48,6 +48,9 @@ void AccountManager::saveAccount(const Account &account)
         emit accountSaveFailed(tr("Could not save account details to the local database."));
         return;
     }
+
+    m_pendingSaveAccount = account;
+    m_pendingSaveAccount.id = m_dbManager->findAccountId(account.emailAddress);
 
     m_pendingSecretOps = 3;
     m_pendingOpsFailed = false;
