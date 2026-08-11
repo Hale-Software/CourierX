@@ -28,7 +28,7 @@
 
 static Logger* globalRedirector = nullptr;
 
-MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, QWidget *parent)
+MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool runInSystemTray, QWidget *parent)
     : QMainWindow(parent),
       ui(new Ui::MainWindow),
       m_imapClient(imapClient),
@@ -41,10 +41,10 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, QWidg
       m_contactModel(new ContactModel),
       m_databaseManager(dbManager),
       m_accountManager(new AccountManager(dbManager, this)),
-      m_emailListModel(new EmailListModel(dbManager, this))
+      m_emailListModel(new EmailListModel(dbManager, this)),
+      m_runInBackground(runInSystemTray)
 {
     ui->setupUi(this);
-    this->showMaximized();
     ui->attachmentsListWidget->setVisible(false);
 
     qInstallMessageHandler(Logger::messageHandler);
@@ -170,20 +170,25 @@ void MainWindow::onImapConnected()
 
 void MainWindow::onLoginSucceeded()
 {
-    qCDebug(logCore) << QString("Successfully logged in as %1.").arg(m_account.emailAddress);
+    qCDebug(logCore) << QString("Signed in as %1").arg(m_account.emailAddress);
     m_accountManager->saveAccount(m_account);
 
-    m_emailListModel->loadFolder(m_account.id, QStringLiteral("INBOX"));
-    m_imapClient->fetchNewMail(m_account.id, QStringLiteral("INBOX"));
-    m_imapClient->enterIdleState(m_account.id, QStringLiteral("INBOX"));
-
+    //m_emailListModel->loadFolder(m_account.id, QStringLiteral("INBOX"));
+    //m_imapClient->fetchNewMail(m_account.id, QStringLiteral("INBOX"));
+    //m_imapClient->enterIdleState(m_account.id, QStringLiteral("INBOX"));
+    m_imapClient->fetchMessageList(QStringLiteral("INBOX"), 50);
     startOptionalSync();
+
+    if (!m_runInBackground)
+        this->showMaximized();
+    emit readyToShow();
 }
 
 void MainWindow::onLoginFailed(const QString &reason)
 {
     QMessageBox::warning(this, tr("Sign-in failed"), reason);
     m_statusBar->showMessage(tr("Sign-in failed."));
+    onNoSavedAccount();
 }
 
 void MainWindow::onMessageSelected(const QModelIndex &index)
@@ -272,13 +277,18 @@ void MainWindow::onSavedAccountLoaded(const Account &account)
 
 void MainWindow::onNoSavedAccount()
 {
+    emit loginRequired();
+
     LoginDialog dialog(this);
-    if (dialog.exec() != QDialog::Accepted)
+    if (dialog.exec() != QDialog::Accepted) {
+        emit quitApplication();
         return;
+    }
 
     m_account = dialog.account();
     if (!m_account.isValid()) {
         QMessageBox::warning(this, tr("Invalid Account"), tr("The account you entered is invalid."));
+        onNoSavedAccount();
         return;
     }
 
@@ -302,6 +312,7 @@ void MainWindow::onSilentRefreshFailed(const QString &reason)
     // rather than repeating this failure on every future launch.
     m_statusBar->showMessage(tr("Saved sign-in expired (%1). Please sign in again.").arg(reason));
     m_accountManager->clearSavedAccount();
+    onNoSavedAccount();
 }
 
 void MainWindow::onAccountSaveFailed(const QString &reason)

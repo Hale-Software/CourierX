@@ -12,6 +12,7 @@
 #include <libcourierx/clients/imap-client.h>
 
 #include "MainWindow.h"
+#include "SplashScreen.h"
 #include <config.h>
 
 
@@ -43,25 +44,26 @@ int main(int argc, char *argv[])
         //    return 0;
         //}
 
+        auto *splash = new SplashScreen();
+        splash->show();
+        app.processEvents();
+
         DatabaseManager dbManager;
         if (!dbManager.initializeCache()) {
+            splash->close();
             QMessageBox::critical(nullptr, "Database Error", "Failed to initialize local cache.");
             return -1;
         }
 
         ImapClient imapClient(&dbManager);
-
         QApplication::setQuitOnLastWindowClosed(false);
-        MainWindow window(&dbManager, &imapClient);
-
-        QObject::connect(&window, &MainWindow::quitApplication, []() {
-           QApplication::quit();
-        });
 
         bool runInSystemTray = app.arguments().contains("--system-tray");
-        if (!runInSystemTray) {
-            window.show();
-        }
+        auto *window = new MainWindow(&dbManager, &imapClient, runInSystemTray);
+
+        QObject::connect(window, &MainWindow::readyToShow, splash, &QWidget::close);
+        QObject::connect(window, &MainWindow::loginRequired, splash, &QWidget::close);
+        QObject::connect(window, &MainWindow::quitApplication, []() { QApplication::quit(); });
 
         //QObject::connect(&instanceController, &SingleInstanceController::argumentsReceived, [&window](const QStringList &arguments) {
         //   window.setWindowState((window.windowState() & ~Qt::WindowMinimized) | Qt::WindowActive);

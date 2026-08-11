@@ -48,10 +48,12 @@ class MainWindow : public QMainWindow
 {
     Q_OBJECT
 public:
-    explicit MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, QWidget *parent = nullptr);
+    explicit MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool runInSystemTray = false, QWidget *parent = nullptr);
     ~MainWindow() override;
 
 signals:
+    void readyToShow();
+    void loginRequired();
     void quitApplication();
 
 protected:
@@ -93,7 +95,7 @@ private:
     void displayAttachments(const QList<MimePart> &attachments);
     void startAutoLogin();
 
-    bool m_runInBackground = false;
+    bool m_runInBackground;
 
     Ui::MainWindow *ui;
     SystemTrayWidget *m_systemTrayWidget = nullptr;
