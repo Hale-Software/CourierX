@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QString>
 #include <QList>
+#include <QMutex>
 #include <QMessageLogContext>
 #include <iostream>
 
@@ -12,16 +13,9 @@
 #include "models/log-message.h"
 
 
-class QSettings;
-class QStandardPaths;
-class QDateTime;
-class QFileInfo;
-class QDebug;
-
 class Logger : public QObject
 {
     Q_OBJECT
-
 public:
     static Logger* instance();
     void clearLogFile();
@@ -30,7 +24,7 @@ public:
     static void messageHandler(QtMsgType type, const QMessageLogContext& context, const QString& msg);
 
 signals:
-    void newLogEntry(LogMessage);
+    void newLogEntry(LogMessage message);
 
 private:
     explicit Logger(QObject* parent = nullptr);
@@ -43,5 +37,6 @@ private:
     QString m_logFileName;
     QFile m_logFile;
     QList<LogMessage> m_logMessages;
+    mutable QMutex m_mutex;
 
 };

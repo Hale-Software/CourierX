@@ -99,6 +99,7 @@ QString Logger::formatMessage(const QtMsgType type, const QMessageLogContext& co
 
 QList<LogMessage> Logger::getLogMessages() const
 {
+    QMutexLocker locker(&m_mutex);
     return m_logMessages;
 }
 
@@ -106,12 +107,7 @@ QList<LogMessage> Logger::getLogMessages() const
 void Logger::messageHandler(const QtMsgType type, const QMessageLogContext& context, const QString& msg)
 {
     Logger* logger = instance();
-    const QString output = logger->formatMessage(type, context, msg);
-
-    if (logger->m_logFile.isOpen()) {
-        logger->m_logFile.write((output + "\n").toUtf8());
-        logger->m_logFile.flush();
-    }
+    const QString output = formatMessage(type, context, msg);
 
     LogLevel typeInt;
     switch (type) {
@@ -128,8 +124,18 @@ void Logger::messageHandler(const QtMsgType type, const QMessageLogContext& cont
     newMessage.level = typeInt;
     newMessage.component = context.file ? QString(context.file) : "Core";
     newMessage.message = msg;
-    logger->m_logMessages.append(newMessage);
-    emit logger->newLogEntry(newMessage);
+    newMessage.fullText = output;
 
-    std::cerr << output.toStdString() << std::endl;
+    {
+        QMutexLocker locker(&logger->m_mutex);
+
+        if (logger->m_logFile.isOpen()) {
+            logger->m_logFile.write((output + "\n").toUtf8());
+            logger->m_logFile.flush();
+        }
+
+        logger->m_logMessages.append(newMessage);
+    }
+
+    emit logger->newLogEntry(newMessage);
 }
