@@ -122,7 +122,7 @@ void Logger::messageHandler(const QtMsgType type, const QMessageLogContext& cont
     LogMessage newMessage;
     newMessage.timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
     newMessage.level = typeInt;
-    newMessage.component = context.file ? QString(context.file) : "Core";
+    newMessage.component = context.category ? context.category : "unknown";
     newMessage.message = msg;
     newMessage.fullText = output;
 

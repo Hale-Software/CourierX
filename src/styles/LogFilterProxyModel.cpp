@@ -4,7 +4,13 @@
 
 LogFilterProxyModel::LogFilterProxyModel(QObject *parent) : QSortFilterProxyModel(parent) {}
 
-void LogFilterProxyModel::setLogLevelFilter(int level)
+void LogFilterProxyModel::setSourceFilter(const QString &source)
+{
+    m_sourceFilter = source;
+    invalidateFilter();
+}
+
+void LogFilterProxyModel::setLogLevelFilter(const int level)
 {
     m_minLogLevel = level;
     invalidateFilter();
@@ -26,6 +32,11 @@ bool LogFilterProxyModel::filterAcceptsRow(int sourceRow, const QModelIndex &sou
 
     if (m_minLogLevel >= 0 && static_cast<int>(log.level) < m_minLogLevel)
         return false;
+
+    if (!m_sourceFilter.isEmpty() && m_sourceFilter != "All") {
+        if (log.component != m_sourceFilter)
+            return false;
+    }
 
     if (!m_searchString.isEmpty()) {
         bool matches = log.timestamp.toLower().contains(m_searchString) ||

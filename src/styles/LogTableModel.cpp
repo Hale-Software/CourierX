@@ -26,7 +26,7 @@ QVariant LogTableModel::headerData(int section, Qt::Orientation orientation, int
         switch (section) {
             case 0: return tr("Timestamp");
             case 1: return tr("Level");
-            case 2: return tr("Component");
+            case 2: return tr("Source");
             case 3: return tr("Message");
             default: return QVariant();
         }

@@ -15,7 +15,7 @@
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
    <item>
-    <layout class="QHBoxLayout" name="horizontalLayout">
+    <layout class="QHBoxLayout" name="horizontalLayout" stretch="0,0,0">
      <item>
       <widget class="QLineEdit" name="search">
        <property name="placeholderText">
@@ -37,38 +37,124 @@
       </spacer>
      </item>
      <item>
-      <widget class="QLabel" name="label">
-       <property name="text">
-        <string>Log Level:</string>
-       </property>
-      </widget>
-     </item>
-     <item>
-      <widget class="ComboBox" name="logLevel">
-       <property name="currentIndex">
+      <layout class="QHBoxLayout" name="horizontalLayout_3">
+       <property name="rightMargin">
         <number>0</number>
        </property>
        <item>
-        <property name="text">
-         <string>DEBUG</string>
-        </property>
+        <widget class="QLabel" name="label_2">
+         <property name="text">
+          <string>Source:</string>
+         </property>
+        </widget>
        </item>
        <item>
-        <property name="text">
-         <string>INFO</string>
-        </property>
+        <widget class="QComboBox" name="source">
+         <item>
+          <property name="text">
+           <string>All</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Core</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>UI</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Network</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>FileSystem</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>IMAP</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Logger</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>CalDAV</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>CardDAV</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Google</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>iCloud</string>
+          </property>
+         </item>
+        </widget>
        </item>
        <item>
-        <property name="text">
-         <string>WARN</string>
-        </property>
+        <spacer name="horizontalSpacer_3">
+         <property name="orientation">
+          <enum>Qt::Orientation::Horizontal</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>40</width>
+           <height>20</height>
+          </size>
+         </property>
+        </spacer>
        </item>
        <item>
-        <property name="text">
-         <string>ERROR</string>
-        </property>
+        <widget class="QLabel" name="label">
+         <property name="text">
+          <string>Log Level:</string>
+         </property>
+        </widget>
        </item>
-      </widget>
+       <item>
+        <widget class="ComboBox" name="logLevel">
+         <property name="currentIndex">
+          <number>0</number>
+         </property>
+         <item>
+          <property name="text">
+           <string>DEBUG</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>INFO</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>WARN</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>ERROR</string>
+          </property>
+         </item>
+        </widget>
+       </item>
+      </layout>
      </item>
     </layout>
    </item>
@@ -83,10 +169,22 @@
      <property name="selectionBehavior">
       <enum>QAbstractItemView::SelectionBehavior::SelectRows</enum>
      </property>
+     <property name="showGrid">
+      <bool>false</bool>
+     </property>
+     <property name="wordWrap">
+      <bool>false</bool>
+     </property>
+     <attribute name="verticalHeaderVisible">
+      <bool>false</bool>
+     </attribute>
     </widget>
    </item>
    <item>
     <widget class="QTextBrowser" name="logDetailsView">
+     <property name="contextMenuPolicy">
+      <enum>Qt::ContextMenuPolicy::CustomContextMenu</enum>
+     </property>
      <property name="horizontalScrollBarPolicy">
       <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
      </property>
@@ -101,6 +199,9 @@
       <widget class="QCheckBox" name="autoScroll">
        <property name="text">
         <string>Auto-Scroll</string>
+       </property>
+       <property name="checked">
+        <bool>true</bool>
        </property>
       </widget>
      </item>

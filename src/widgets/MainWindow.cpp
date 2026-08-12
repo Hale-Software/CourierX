@@ -101,7 +101,7 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     connect(m_systemTrayWidget, &SystemTrayWidget::quitApplicationRequested, this, &MainWindow::systemTrayQuitApplicationRequested);
     m_systemTrayWidget->setVisibility(true);
 
-    qCDebug(logCore) << "Checking for a saved account...";
+    qCDebug(logNetwork) << "Checking for a saved account...";
     startAutoLogin();
 }
 

@@ -11,6 +11,7 @@ class LogFilterProxyModel : public QSortFilterProxyModel
 public:
     explicit LogFilterProxyModel(QObject* parent = nullptr);
 
+    void setSourceFilter(const QString &source);
     void setLogLevelFilter(int level);
     void setSearchString(const QString& searchString);
 
@@ -19,6 +20,7 @@ protected:
 
 private:
     int m_minLogLevel = -1;
+    QString m_sourceFilter;
     QString m_searchString;
 
 };

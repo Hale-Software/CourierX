@@ -1,5 +1,7 @@
 target_sources(
     courierx PRIVATE
+    styles/ElideItemDelegate.cpp
+    styles/ElideItemDelegate.h
     styles/LogFilterProxyModel.cpp
     styles/LogFilterProxyModel.h
     styles/LogTableModel.cpp
