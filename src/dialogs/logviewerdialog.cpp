@@ -168,8 +168,25 @@ void LogViewerDialog::onLogSelectionChanged(const QItemSelection &selected, cons
 
     const QModelIndex index = selected.indexes().first();
     const LogMessage message = m_logTableModel->getLogAt(index.row());
-    ui->logDetailsView->setPlainText(message.fullText);
+
+    ui->logDetailsView->setPlainText(QString("Timestamp: %1 \n\nSeverity: %2 \n\nComponent: %3 \n\nMessage: %4")
+                                     .arg(message.timestamp)
+                                     .arg(getLogLevelString(message.level))
+                                     .arg(message.component)
+                                     .arg(message.message));
     ui->logDetailsView->show();
+}
+
+QString LogViewerDialog::getLogLevelString(const LogLevel level)
+{
+    switch (level) {
+        case LogLevel::Debug:       return "[DEBUG]";
+        case LogLevel::Info:        return "[INFO]";
+        case LogLevel::Warning:     return "[WARN]";
+        case LogLevel::Error:       return "[ERROR]";
+        case LogLevel::Fatal:       return "[FATAL]";
+        default:                    return "[UNKNOWN]";
+    }
 }
 
 QString LogViewerDialog::getLogColor(const int level)

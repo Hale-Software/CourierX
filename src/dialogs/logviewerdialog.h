@@ -45,6 +45,7 @@ private slots:
     void onLogSelectionChanged(const QItemSelection &selected, const QItemSelection &deselected) const;
 
 private:
+    static QString getLogLevelString(LogLevel level);
     static QString getLogColor(int level);
 
     Ui::LogViewerDialog *ui;
