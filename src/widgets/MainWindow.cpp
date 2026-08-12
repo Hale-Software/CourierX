@@ -50,6 +50,8 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     qInstallMessageHandler(Logger::messageHandler);
     globalRedirector = Logger::instance();
 
+    qCDebug(logCore) << "Starting main window...";
+
     m_statusBar = new StatusBar(this);
     ui->verticalLayout_10->addWidget(m_statusBar);
 
@@ -99,7 +101,7 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     connect(m_systemTrayWidget, &SystemTrayWidget::quitApplicationRequested, this, &MainWindow::systemTrayQuitApplicationRequested);
     m_systemTrayWidget->setVisibility(true);
 
-    m_statusBar->showMessage(tr("Checking for a saved account..."));
+    qCDebug(logCore) << "Checking for a saved account...";
     startAutoLogin();
 }
 
@@ -111,9 +113,11 @@ MainWindow::~MainWindow()
 void MainWindow::closeEvent(QCloseEvent *event)
 {
     if (m_runInBackground) {
+        qCDebug(logCore) << "Closing in background mode";
         event->ignore();
         this->hide();
     } else {
+        qCDebug(logCore) << "Closing Application";
         emit quitApplication();
     }
 }
@@ -158,24 +162,27 @@ void MainWindow::showLogViewer()
 
 void MainWindow::onAddAccount()
 {
+    qCDebug(logCore) << "Opening add account dialog...";
     LoginDialog dialog(this);
     if (dialog.exec() != QDialog::Accepted)
         return;
 
     m_account = dialog.account();
     if (!m_account.isValid()) {
+        qCWarning(logCore) << "Invalid account";
         QMessageBox::warning(this, tr("Invalid Account"), tr("The account you entered is invalid."));
         return;
     }
 
+    qCDebug(logCore) << "Added account: " << m_account.emailAddress << " (" << m_account.imapHost << ")";
+
     setWindowTitle(QStringLiteral("%1 - %2").arg(tr("CourierX"), m_account.emailAddress));
-    m_statusBar->showMessage(tr("Connecting to %1...").arg(m_account.imapHost));
     m_imapClient->connectAndLogin(m_account);
 }
 
 void MainWindow::onImapConnected()
 {
-    m_statusBar->showMessage(tr("Connected, logging in..."));
+    qCDebug(logCore) << "Connected to IMAP server";
 }
 
 void MainWindow::onLoginSucceeded()
@@ -196,6 +203,7 @@ void MainWindow::onLoginSucceeded()
 
 void MainWindow::onLoginFailed(const QString &reason)
 {
+    qCWarning(logCore) << QString("Sign-in failed: %1").arg(reason);
     QMessageBox::warning(this, tr("Sign-in failed"), reason);
     m_statusBar->showMessage(tr("Sign-in failed."));
     onNoSavedAccount();
@@ -222,29 +230,30 @@ void MainWindow::onMessageBodyReady(quint32 uid, const QString &plainTextBody, c
 
 void MainWindow::onImapError(const QString &message)
 {
+    qCCritical(logCore) << "IMAP error: " << message;
     m_statusBar->showMessage(tr("IMAP error: %1").arg(message));
 }
 
 void MainWindow::onCalendarEventsReady(const QVector<CalendarEvent> &events)
 {
+    qCDebug(logCore) << "Loaded " << events.size() << " calendar events";
     m_calendarModel->setEvents(events);
-    m_statusBar->showMessage(tr("Loaded %1 calendar events").arg(events.size()));
 }
 
 void MainWindow::onCalendarError(const QString &message)
 {
-    m_statusBar->showMessage(tr("Calendar sync error: %1").arg(message));
+    qCCritical(logCore) << "Calendar sync error: " << message;
 }
 
 void MainWindow::onContactsReady(const QVector<ContactCard> &contacts)
 {
+    qCDebug(logCore) << "Loaded " << contacts.size() << " contacts";
     m_contactModel->setContacts(contacts);
-    m_statusBar->showMessage(tr("Loaded %1 contacts").arg(contacts.size()));
 }
 
 void MainWindow::onContactsError(const QString &message)
 {
-    m_statusBar->showMessage(tr("Contacts sync error: %1").arg(message));
+    qCCritical(logCore) << "Contacts sync error: " << message;
 }
 
 void MainWindow::actionMessageRendererPlainText_Clicked()
@@ -270,45 +279,45 @@ void MainWindow::actionMessageRendererHtml_Clicked()
 
 void MainWindow::onSavedAccountLoaded(const Account &account)
 {
+    qCDebug(logCore) << "Loaded saved account: " << account.emailAddress << " (" << account.imapHost << ")";
     m_account = account;
-    setWindowTitle(QStringLiteral("%1 - %2").arg(tr("CourierX"), m_account.emailAddress));
 
     if (m_account.provider == MailProvider::Gmail) {
-        // Access tokens are short-lived (~1 hour); assume it's stale by
-        // the next launch and refresh before ever touching IMAP.
-        m_statusBar->showMessage(tr("Refreshing sign-in for %1...").arg(m_account.emailAddress));
+        qCDebug(logCore) << "Saved account is Gmail; Refreshing OAuth token...";
         m_googleOAuthClient->refreshAccessToken(m_account.oauthRefreshToken);
     } else {
-        // iCloud app-specific passwords don't expire -- connect directly.
-        m_statusBar->showMessage(tr("Signing in as %1...").arg(m_account.emailAddress));
+        qCDebug(logCore) << "Saved account is iCloud; No need to refresh token";
         m_imapClient->connectAndLogin(m_account);
     }
 }
 
 void MainWindow::onNoSavedAccount()
 {
+    qCDebug(logCore) << "No saved account found";
     emit loginRequired();
 
     LoginDialog dialog(this);
     if (dialog.exec() != QDialog::Accepted) {
+        qCDebug(logCore) << "User cancelled sign-in";
         emit quitApplication();
         return;
     }
 
     m_account = dialog.account();
     if (!m_account.isValid()) {
+        qCWarning(logCore) << "Invalid account";
         QMessageBox::warning(this, tr("Invalid Account"), tr("The account you entered is invalid."));
         onNoSavedAccount();
         return;
     }
 
-    setWindowTitle(QStringLiteral("%1 - %2").arg(tr("CourierX"), m_account.emailAddress));
-    m_statusBar->showMessage(tr("Connecting to %1...").arg(m_account.imapHost));
+    qCDebug(logCore) << "Added account: " << m_account.emailAddress << " (" << m_account.imapHost << ")";
     m_imapClient->connectAndLogin(m_account);
 }
 
 void MainWindow::onSilentRefreshSucceeded(const QString &newAccessToken, int expiresInSeconds)
 {
+    qCDebug(logCore) << "Silent refresh succeeded";
     Q_UNUSED(expiresInSeconds);
 
     m_account.oauthAccessToken = newAccessToken;
@@ -317,19 +326,14 @@ void MainWindow::onSilentRefreshSucceeded(const QString &newAccessToken, int exp
 
 void MainWindow::onSilentRefreshFailed(const QString &reason)
 {
-    // The refresh token itself is invalid/revoked -- silently retrying
-    // won't help, so drop the saved account and ask for a fresh sign-in
-    // rather than repeating this failure on every future launch.
-    m_statusBar->showMessage(tr("Saved sign-in expired (%1). Please sign in again.").arg(reason));
+    qCWarning(logCore) << "Silent refresh failed: " << reason;
     m_accountManager->clearSavedAccount();
     onNoSavedAccount();
 }
 
 void MainWindow::onAccountSaveFailed(const QString &reason)
 {
-    // Non-fatal: the current session is still fully functional, it just
-    // won't be remembered for next time.
-    m_statusBar->showMessage(tr("Could not save account for next time: %1").arg(reason));
+    qCWarning(logCore) << "Could not save account: " << reason;
 }
 
 void MainWindow::onNewMailArrived(int count)
@@ -337,10 +341,11 @@ void MainWindow::onNewMailArrived(int count)
     if (count <= 0)
         return;
 
+    qCDebug(logCore) << "New mail arrived: " << count;
+
     // No manual re-fetch needed: fetchNewMail() already inserted the rows,
     // DatabaseManager::databaseUpdated fired, and EmailListModel::refresh()
     // picked it up on its own.
-    m_statusBar->showMessage(tr("%n new message(s) arrived", "", count));
     m_systemTrayWidget->hasUnreadMailChanged(true);
 
     DesktopNotification note;
@@ -352,15 +357,16 @@ void MainWindow::onNewMailArrived(int count)
 
 void MainWindow::startOptionalSync()
 {
+    qCDebug(logCore) << "Starting optional sync...";
     if (m_account.syncCalendar) {
-        m_statusBar->showMessage(tr("Syncing calendar..."));
+        qCDebug(logCore) << "Syncing calendar...";
         m_calDavClient->fetchUpcomingEvents(m_account);
     } else {
         m_calendarModel->setEvents({});
     }
 
     if (m_account.syncContacts) {
-        m_statusBar->showMessage(tr("Syncing contacts..."));
+        qCDebug(logCore) << "Syncing contacts...";
         m_cardDavClient->fetchContacts(m_account);
     } else {
         m_contactModel->setContacts({});
