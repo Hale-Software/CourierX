@@ -62,7 +62,7 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     connect(ui->emailListView, &QAbstractItemView::activated, this, &MainWindow::onMessageSelected);
     connect(ui->emailListView, &QAbstractItemView::clicked, this, &MainWindow::onMessageSelected);
 
-    connect(ui->settingsSideButton, &QPushButton::clicked, this, &MainWindow::onAddAccount);
+    connect(ui->settingsSideButton, &QPushButton::clicked, this, &MainWindow::showLogViewer);
     connect(ui->messageRendererPlainTextButton, &QPushButton::clicked, this, &MainWindow::actionMessageRendererPlainText_Clicked);
     connect(ui->messageRendererWebViewButton, &QPushButton::clicked, this, &MainWindow::actionMessageRendererHtml_Clicked);
 
@@ -144,6 +144,16 @@ void MainWindow::systemTrayOpenApplicationRequested()
 void MainWindow::systemTrayQuitApplicationRequested()
 {
     emit quitApplication();
+}
+
+void MainWindow::showLogViewer()
+{
+    if (m_logViewerDialog)
+        m_logViewerDialog->close();
+
+    m_logViewerDialog = new LogViewerDialog(this);
+    m_logViewerDialog->setAttribute(Qt::WA_DeleteOnClose);
+    m_logViewerDialog->show();
 }
 
 void MainWindow::onAddAccount()

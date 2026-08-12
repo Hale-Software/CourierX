@@ -113,19 +113,19 @@ void Logger::messageHandler(const QtMsgType type, const QMessageLogContext& cont
         logger->m_logFile.flush();
     }
 
-    int typeInt;
+    LogLevel typeInt;
     switch (type) {
-        case QtDebugMsg:    typeInt = 0; break;
-        case QtInfoMsg:     typeInt = 1; break;
-        case QtWarningMsg:  typeInt = 2; break;
-        case QtCriticalMsg: typeInt = 3; break;
-        case QtFatalMsg:    typeInt = 4; break;
-        default:            typeInt = 0; break;
+        case QtDebugMsg:    typeInt = LogLevel::Debug; break;
+        case QtInfoMsg:     typeInt = LogLevel::Info; break;
+        case QtWarningMsg:  typeInt = LogLevel::Warning; break;
+        case QtCriticalMsg: typeInt = LogLevel::Error; break;
+        case QtFatalMsg:    typeInt = LogLevel::Fatal; break;
+        default:            typeInt = LogLevel::Debug; break;
     }
 
     LogMessage newMessage;
     newMessage.timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
-    newMessage.type = typeInt;
+    newMessage.level = typeInt;
     newMessage.component = context.file ? QString(context.file) : "Core";
     newMessage.message = msg;
     logger->m_logMessages.append(newMessage);

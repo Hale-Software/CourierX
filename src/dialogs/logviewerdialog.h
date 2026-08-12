@@ -1,6 +1,13 @@
 #pragma once
 
 #include <QDialog>
+#include <QList>
+
+#include <libcourierx/logger.h>
+#include <libcourierx/models/log-message.h>
+
+#include "LogTableModel.h"
+#include "styles/LogTableModel.h"
 
 
 QT_BEGIN_NAMESPACE
@@ -17,10 +24,27 @@ class LogViewerDialog : public QDialog
 
 public:
     explicit LogViewerDialog(QWidget *parent = nullptr);
-
     ~LogViewerDialog() override;
 
-private:
-    Ui::LogViewerDialog *ui;
-};
+public slots:
+    void appendLogMessage(const LogMessage &message);
 
+private slots:
+    void onSearchTextChanged(const QString &text);
+    void onLogLevelChanged(int index);
+    void onAutoScrollChanged(bool checked);
+    void onClearLogClicked();
+    void onExportLogClicked();
+
+private:
+    void refreshLogView();
+    void appendToView(const LogMessage &message);
+
+    static QString getLogLevelString(int level);
+    static QString getLogColor(int level);
+
+    Ui::LogViewerDialog *ui;
+    QList<LogMessage> m_logMessages;
+    LogTableModel *m_logTableModel;
+
+};

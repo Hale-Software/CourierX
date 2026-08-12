@@ -9,6 +9,7 @@
 #include <iostream>
 
 #include "logger-categories.h"
+#include "models/log-message.h"
 
 
 class QSettings;
@@ -16,13 +17,6 @@ class QStandardPaths;
 class QDateTime;
 class QFileInfo;
 class QDebug;
-
-struct LogMessage {
-    QString timestamp;
-    int type;
-    QString component;
-    QString message;
-};
 
 class Logger : public QObject
 {

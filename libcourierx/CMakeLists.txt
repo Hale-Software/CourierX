@@ -74,6 +74,7 @@ target_sources(
     libcourierx/models/desktop-notification.h
     libcourierx/models/email-list-model.h
     libcourierx/models/email-message.h
+    libcourierx/models/log-message.h
     libcourierx/models/mail-list-model.h
     libcourierx/models/mail-provider.h
     libcourierx/models/mime-part.h

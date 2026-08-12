@@ -23,6 +23,7 @@
 #include "MailListItemDelegate.h"
 #include "StatusBar.h"
 #include "LoginDialog.h"
+#include "LogViewerDialog.h"
 #include "SystemTrayWidget.h"
 
 
@@ -66,6 +67,7 @@ public slots:
     void systemTrayQuitApplicationRequested();
 
 private slots:
+    void showLogViewer();
     void onAddAccount();
     void onImapConnected();
     void onLoginSucceeded();
@@ -113,6 +115,8 @@ private:
     AccountManager *m_accountManager = nullptr;
     EmailListModel *m_emailListModel = nullptr;
     const EmailMessage *m_selectedMessage = nullptr;
+
+    LogViewerDialog *m_logViewerDialog = nullptr;
 
     bool m_plainTextRenderer = true;
     quint32 m_selectedUid = 0;
