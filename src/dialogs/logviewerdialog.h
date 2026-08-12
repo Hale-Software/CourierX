@@ -6,7 +6,9 @@
 #include <libcourierx/logger.h>
 #include <libcourierx/models/log-message.h>
 
+#include "LogFilterProxyModel.h"
 #include "LogTableModel.h"
+#include "styles/LogFilterProxyModel.h"
 #include "styles/LogTableModel.h"
 
 
@@ -37,14 +39,12 @@ private slots:
     void onExportLogClicked();
 
 private:
-    void refreshLogView();
     void appendToView(const LogMessage &message);
-
-    static QString getLogLevelString(int level);
     static QString getLogColor(int level);
 
     Ui::LogViewerDialog *ui;
     QList<LogMessage> m_logMessages;
     LogTableModel *m_logTableModel;
+    LogFilterProxyModel *m_logFilterProxyModel;
 
 };

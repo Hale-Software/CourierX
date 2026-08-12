@@ -15,17 +15,18 @@ LogViewerDialog::LogViewerDialog(QWidget *parent) : QDialog(parent), ui(new Ui::
 {
     ui->setupUi(this);
 
+    ui->logDetailsView->hide();
+
     m_logTableModel = new LogTableModel(this);
-    ui->logTableView->setModel(m_logTableModel);
+    m_logFilterProxyModel = new LogFilterProxyModel(this);
+    m_logFilterProxyModel->setSourceModel(m_logTableModel);
+
+    ui->logTableView->setModel(m_logFilterProxyModel);
 
     ui->logTableView->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
     ui->logTableView->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
     ui->logTableView->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
     ui->logTableView->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Stretch);
-
-    QFont monoFont("Consolas");
-    monoFont.setStyleHint(QFont::Monospace);
-    monoFont.setPointSize(10);
 
     connect(ui->search, &QLineEdit::textChanged, this, &LogViewerDialog::onSearchTextChanged);
     connect(ui->logLevel, &QComboBox::currentIndexChanged, this, &LogViewerDialog::onLogLevelChanged);
@@ -37,7 +38,24 @@ LogViewerDialog::LogViewerDialog(QWidget *parent) : QDialog(parent), ui(new Ui::
     connect(logger, &Logger::newLogEntry, this, &LogViewerDialog::appendLogMessage);
 
     m_logMessages = logger->getLogMessages();
-    refreshLogView();
+    // Populate table model with existing messages so the view shows history on open
+    m_logTableModel->setLogs(m_logMessages);
+    if (ui->autoScroll->isChecked() && m_logTableModel->rowCount() > 0)
+        ui->logTableView->scrollToBottom();
+
+    connect(ui->logTableView->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this](const QItemSelection &selected, const QItemSelection &deselected) {
+        Q_UNUSED(deselected)
+        if (selected.indexes().isEmpty()) {
+            ui->logDetailsView->hide();
+            return;
+        }
+
+        QModelIndex index = selected.indexes().first();
+
+        LogMessage message = m_logTableModel->getLogAt(index.row());
+        ui->logDetailsView->setPlainText(message.fullText);
+        ui->logDetailsView->show();
+    });
 }
 
 LogViewerDialog::~LogViewerDialog()
@@ -48,27 +66,20 @@ LogViewerDialog::~LogViewerDialog()
 void LogViewerDialog::appendLogMessage(const LogMessage &message)
 {
     m_logMessages.append(message);
-
-    if (ui->logLevel->currentIndex() > 0) {
-        int filterLevel = ui->logLevel->currentIndex() - 1;
-        if (message.level < filterLevel) return;
-    }
-
-    QString query = ui->search->text().toLower();
-    if (!query.isEmpty() && !message.fullText.toLower().contains(query))
-        return;
-
     appendToView(message);
 }
 
 void LogViewerDialog::onSearchTextChanged(const QString &text)
 {
-    refreshLogView();
+    m_logFilterProxyModel->setSearchString(text);
+    if (ui->autoScroll->isChecked())
+        ui->logTableView->scrollToBottom();
 }
 
 void LogViewerDialog::onLogLevelChanged(int index)
 {
-    refreshLogView();
+    int levelFilter = index;
+    m_logFilterProxyModel->setLogLevelFilter(levelFilter);
 }
 
 void LogViewerDialog::onAutoScrollChanged(bool checked)
@@ -79,7 +90,11 @@ void LogViewerDialog::onAutoScrollChanged(bool checked)
 
 void LogViewerDialog::onClearLogClicked()
 {
-    QMessageBox::StandardButton button = QMessageBox::question(this, tr("Clear Log"), tr("Are you sure you want to clear the log?"), QMessageBox::Yes | QMessageBox::No);
+    QMessageBox::StandardButton button = QMessageBox::question(this,
+                                                           tr("Clear Log"),
+                                                           tr("Are you sure you want to clear the log?"),
+                                                           QMessageBox::Yes | QMessageBox::No);
+
     if (button == QMessageBox::Yes) {
         m_logMessages.clear();
         m_logTableModel->clearLogs();
@@ -94,72 +109,39 @@ void LogViewerDialog::onExportLogClicked()
         return;
     }
 
-    QString filePath = QFileDialog::getSaveFileName(this, tr("Export Log"), QStringLiteral("courierx.log"), tr("Log Files (*.log);;Text Files (*.txt);;All Files (*)"));
+    QString filePath = QFileDialog::getSaveFileName(this,
+                                             tr("Export Log"),
+                                             QStringLiteral("courierx.log"),
+                                             tr("Log Files (*.log);;Text Files (*.txt);;All Files (*)"));
 
     if (filePath.isEmpty())
         return;
 
     QFile file(filePath);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        QMessageBox::warning(this, tr("Export Failed"), tr("Could not open file for writing: %1").arg(file.errorString()));
+        QMessageBox::warning(this,
+                         tr("Export Failed"),
+                         tr("Could not open file for writing: %1").arg(file.errorString()));
         return;
     }
 
     QTextStream out(&file);
     for (const auto &logMessage : m_logMessages) {
-        if (!logMessage.fullText.isEmpty()) {
+        if (!logMessage.fullText.isEmpty())
             out << logMessage.fullText << "\n";
-        } else {
-            QString levelString = getLogLevelString(logMessage.level);
-            out << "[" << logMessage.timestamp << "] " << levelString << " [" << logMessage.component << "] " << logMessage.message << "\n";
-        }
     }
 
     file.close();
-    QMessageBox::information(this, tr("Export Complete"), tr("Log exported successfully to %1.").arg(filePath));
-}
-
-void LogViewerDialog::refreshLogView()
-{
-    QList<LogMessage> filteredList;
-    QString query = ui->search->text().toLower();
-    int levelIndex = ui->logLevel->currentIndex();
-
-    for (const auto &logMessage : m_logMessages) {
-        if (levelIndex > 0) {
-            int filterLevel = levelIndex - 1;
-            if (logMessage.level < filterLevel) continue;
-        }
-
-        if (!query.isEmpty() && !logMessage.fullText.toLower().contains(query))
-            continue;
-
-        filteredList.append(logMessage);
-    }
-    m_logTableModel->setLogs(filteredList);
-
-    if (ui->autoScroll->isChecked())
-        ui->logTableView->scrollToBottom();
+    QMessageBox::information(this,
+                         tr("Export Complete"),
+                         tr("Log exported successfully to %1.").arg(filePath));
 }
 
 void LogViewerDialog::appendToView(const LogMessage &message)
 {
     m_logTableModel->addLog(message);
-
     if (ui->autoScroll->isChecked())
         ui->logTableView->scrollToBottom();
-}
-
-QString LogViewerDialog::getLogLevelString(const int level)
-{
-    switch (level) {
-        case 0:     return "[DEBUG]";
-        case 1:     return "[INFO]";
-        case 2:     return "[WARN]";
-        case 3:     return "[ERROR]";
-        case 4:     return "[FATAL]";
-        default:    return "[UNKNOWN]";
-    }
 }
 
 QString LogViewerDialog::getLogColor(const int level)
