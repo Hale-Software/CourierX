@@ -10,6 +10,10 @@ target_sources(
         components/MainToolBar.h
         components/MessageView.cpp
         components/MessageView.h
+        components/RibbonButton.cpp
+        components/RibbonButton.h
+        components/RibbonGroup.cpp
+        components/RibbonGroup.h
         components/SpinBox.h
         components/Spinner.cpp
         components/Spinner.h

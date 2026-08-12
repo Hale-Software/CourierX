@@ -32,25 +32,39 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     : QMainWindow(parent),
       ui(new Ui::MainWindow),
       m_imapClient(imapClient),
-      m_smtpClient(new SmtpClient),
-      m_calDavClient(new CalDavClient),
-      m_cardDavClient(new CardDavClient),
+      m_smtpClient(new SmtpClient(this)),
+      m_calDavClient(new CalDavClient(this)),
+      m_cardDavClient(new CardDavClient(this)),
       m_googleOAuthClient(new GoogleOAuthClient(this)),
-      m_mailModel(new MailListModel),
-      m_calendarModel(new CalendarEventModel),
-      m_contactModel(new ContactModel),
+      m_mailModel(new MailListModel(this)),
+      m_calendarModel(new CalendarEventModel(this)),
+      m_contactModel(new ContactModel(this)),
       m_databaseManager(dbManager),
       m_accountManager(new AccountManager(dbManager, this)),
       m_emailListModel(new EmailListModel(dbManager, this)),
       m_runInBackground(runInSystemTray)
 {
     ui->setupUi(this);
-    ui->attachmentsListWidget->setVisible(false);
 
     qInstallMessageHandler(Logger::messageHandler);
     globalRedirector = Logger::instance();
 
     qCDebug(logCore) << "Starting main window...";
+
+    m_mainToolBar = new MainToolBar(this);
+    ui->verticalLayout_2->insertWidget(0, m_mainToolBar);
+    ui->verticalLayout_2->setStretch(1, 1);
+
+    connect(m_mainToolBar, &MainToolBar::newEmailRequested, this, [this]() {
+        // TODO: open compose window once it exists
+    });
+    connect(m_mainToolBar, &MainToolBar::replyRequested, this, [this]() {
+        if (m_selectedUid == 0) return;
+        // TODO: open compose pre-filled from m_bodyCache[m_selectedUid]
+    });
+    connect(m_mainToolBar, &MainToolBar::deleteRequested, this, [this]() {
+        // TODO: IMAP STORE +FLAGS \Deleted, then EXPUNGE or move to Trash
+    });
 
     m_statusBar = new StatusBar(this);
     ui->verticalLayout_10->addWidget(m_statusBar);
@@ -65,17 +79,12 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     connect(ui->emailListView, &QAbstractItemView::clicked, this, &MainWindow::onMessageSelected);
 
     connect(ui->settingsSideButton, &QPushButton::clicked, this, &MainWindow::showLogViewer);
-    connect(ui->messageRendererPlainTextButton, &QPushButton::clicked, this, &MainWindow::actionMessageRendererPlainText_Clicked);
-    connect(ui->messageRendererWebViewButton, &QPushButton::clicked, this, &MainWindow::actionMessageRendererHtml_Clicked);
 
-    connect(ui->attachmentsListWidget, &QListWidget::itemDoubleClicked, this, &MainWindow::onAttachmentActivated);
+    ui->emailFolderTreeView->setMaximumWidth(m_emailFolderPaneExpandedWidth);
+    connect(ui->emailFolderViewToggleButton, &QPushButton::clicked, this, &MainWindow::onEmailFolderPaneToggleClicked);
 
-    if (m_plainTextRenderer)
-    {
-        ui->messageRendererPlainTextButton->setIcon(QIcon(":/icons/test-cyan.png"));
-    } else {
-        ui->messageRendererWebViewButton->setIcon(QIcon(":/icons/test-checked-cyan.png"));
-    }
+    m_messageView = new MessageView(this);
+    m_messageViewIndex = ui->emailStackedWidget->addWidget(m_messageView);
 
     connect(m_imapClient, &ImapClient::connected, this, &MainWindow::onImapConnected);
     connect(m_imapClient, &ImapClient::loginSucceeded, this, &MainWindow::onLoginSucceeded);
@@ -101,12 +110,13 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     connect(m_systemTrayWidget, &SystemTrayWidget::quitApplicationRequested, this, &MainWindow::systemTrayQuitApplicationRequested);
     m_systemTrayWidget->setVisibility(true);
 
-    qCDebug(logNetwork) << "Checking for a saved account...";
+    qCDebug(logCore) << "Checking for a saved account...";
     startAutoLogin();
 }
 
 MainWindow::~MainWindow()
 {
+    delete m_imapClient;
     delete ui;
 }
 
@@ -122,15 +132,9 @@ void MainWindow::closeEvent(QCloseEvent *event)
     }
 }
 
-void MainWindow::refreshEmailList()
-{
+void MainWindow::refreshEmailList() {}
 
-}
-
-void MainWindow::systemTrayClicked()
-{
-
-}
+void MainWindow::systemTrayClicked() {}
 
 void MainWindow::systemTrayOpenApplicationRequested()
 {
@@ -175,8 +179,6 @@ void MainWindow::onAddAccount()
     }
 
     qCDebug(logCore) << "Added account: " << m_account.emailAddress << " (" << m_account.imapHost << ")";
-
-    setWindowTitle(QStringLiteral("%1 - %2").arg(tr("CourierX"), m_account.emailAddress));
     m_imapClient->connectAndLogin(m_account);
 }
 
@@ -190,10 +192,13 @@ void MainWindow::onLoginSucceeded()
     qCDebug(logCore) << QString("Signed in as %1").arg(m_account.emailAddress);
     m_accountManager->saveAccount(m_account);
 
-    //m_emailListModel->loadFolder(m_account.id, QStringLiteral("INBOX"));
-    //m_imapClient->fetchNewMail(m_account.id, QStringLiteral("INBOX"));
-    //m_imapClient->enterIdleState(m_account.id, QStringLiteral("INBOX"));
-    m_imapClient->fetchMessageList(QStringLiteral("INBOX"), 50);
+    if (m_account.id <= 0)
+        m_account.id = m_databaseManager->findAccountId(m_account.emailAddress);
+
+    m_emailListModel->loadFolder(m_account.id, QStringLiteral("INBOX"));
+    m_imapClient->fetchNewMail(m_account.id, QStringLiteral("INBOX"));
+    m_imapClient->enterIdleState(m_account.id, QStringLiteral("INBOX"));
+    m_imapClient->fetchMessageList(m_account.id, QStringLiteral("INBOX"), 50);
     startOptionalSync();
 
     if (!m_runInBackground)
@@ -215,6 +220,8 @@ void MainWindow::onMessageSelected(const QModelIndex &index)
     if (uid == 0)
         return;
 
+    EmailMessage message = m_emailListModel->messageAt(index.row());
+    m_messageView->setMessageData(message);
     m_selectedUid = uid;
     renderSelectedMessage();
 }
@@ -223,8 +230,9 @@ void MainWindow::onMessageBodyReady(quint32 uid, const QString &plainTextBody, c
 {
     m_bodyCache.insert(uid, { plainTextBody, htmlBody, attachments });
     if (uid == m_selectedUid) {
-        displayBody(plainTextBody, htmlBody);
-        displayAttachments(attachments);
+        m_messageView->setMessageBody(htmlBody, plainTextBody);
+        m_messageView->setAttachments(attachments);
+        ui->emailStackedWidget->setCurrentIndex(m_messageViewIndex);
     }
 }
 
@@ -256,24 +264,29 @@ void MainWindow::onContactsError(const QString &message)
     qCCritical(logCore) << "Contacts sync error: " << message;
 }
 
-void MainWindow::actionMessageRendererPlainText_Clicked()
+void MainWindow::onEmailFolderPaneToggleClicked()
 {
-    if (!m_plainTextRenderer)
-    {
-        ui->messageRendererPlainTextButton->setIcon(QIcon(":/icons/test-cyan.png"));
-        ui->messageRendererWebViewButton->setIcon(QIcon(":/icons/test-checked-white.png"));
-        m_plainTextRenderer = true;
-        renderSelectedMessage();
-    }
-}
+    m_emailFolderPaneCollapsed = !m_emailFolderPaneCollapsed;
 
-void MainWindow::actionMessageRendererHtml_Clicked()
-{
-    if (m_plainTextRenderer) {
-        ui->messageRendererPlainTextButton->setIcon(QIcon(":/icons/test-white.png"));
-        ui->messageRendererWebViewButton->setIcon(QIcon(":/icons/test-cyan.png"));
-        m_plainTextRenderer = false;
-        renderSelectedMessage();
+    if (!m_emailFolderPaneAnimation) {
+        m_emailFolderPaneAnimation = new QPropertyAnimation(ui->emailFolderTreeView, "maximumWidth", this);
+        m_emailFolderPaneAnimation->setDuration(150);
+        m_emailFolderPaneAnimation->setEasingCurve(QEasingCurve::InOutQuad);
+    }
+
+    m_emailFolderPaneAnimation->stop();
+    m_emailFolderPaneAnimation->setStartValue(ui->emailFolderTreeView->maximumWidth());
+    m_emailFolderPaneAnimation->setEndValue(m_emailFolderPaneCollapsed ? 0 : m_emailFolderPaneExpandedWidth);
+    m_emailFolderPaneAnimation->start();
+
+    const QString icon = m_emailFolderPaneCollapsed
+        ? QStringLiteral(":/icons/right-arrow-short-white.png")
+        : QStringLiteral(":/icons/left-arrow-short-white.png");
+    ui->emailFolderViewToggleButton->setIcon(QIcon(icon));
+    if (m_emailFolderPaneCollapsed) {
+        ui->horizontalSpacer->changeSize(1, 20, QSizePolicy::Fixed);
+    } else {
+        ui->horizontalSpacer->changeSize(40, 20, QSizePolicy::Expanding);
     }
 }
 
@@ -281,6 +294,7 @@ void MainWindow::onSavedAccountLoaded(const Account &account)
 {
     qCDebug(logCore) << "Loaded saved account: " << account.emailAddress << " (" << account.imapHost << ")";
     m_account = account;
+    m_emailListModel->loadFolder(account.id, "INBOX");
 
     if (m_account.provider == MailProvider::Gmail) {
         qCDebug(logCore) << "Saved account is Gmail; Refreshing OAuth token...";
@@ -380,85 +394,17 @@ void MainWindow::renderSelectedMessage()
 
     const auto it = m_bodyCache.constFind(m_selectedUid);
     if (it != m_bodyCache.constEnd()) {
-        displayBody(it->plain, it->html);
-        displayAttachments(it->attachments);
+        m_messageView->setMessageBody(it->html, it->plain);
+        m_messageView->setAttachments(it->attachments);
+        ui->emailStackedWidget->setCurrentIndex(m_messageViewIndex);
+    //    displayBody(it->plain, it->html);
+    //    displayAttachments(it->attachments);
         return;
     }
 
-    ui->attachmentsListWidget->setVisible(false);
+    //ui->attachmentsListWidget->setVisible(false);
     qCDebug(logCore) << "Loading message body for UID " << m_selectedUid;
     m_imapClient->fetchMessageBody(m_selectedUid);
-}
-
-void MainWindow::displayBody(const QString &plainBody, const QString &htmlBody)
-{
-    // Fall back to the plain-text page if HTML rendering is selected but
-    // this particular message has no HTML part, rather than showing a
-    // blank pane.
-    if (m_plainTextRenderer || htmlBody.isEmpty()) {
-        if (ui->emailStackedWidget->currentIndex() != 1)
-            ui->emailStackedWidget->setCurrentIndex(1);
-        ui->textBrowser->setPlainText(plainBody.isEmpty() ? tr("(empty message body)") : plainBody);
-    } else {
-        if (ui->emailStackedWidget->currentIndex() != 2)
-            ui->emailStackedWidget->setCurrentIndex(2);
-        ui->htmlBrowser->setHtml(htmlBody);
-    }
-}
-
-void MainWindow::displayAttachments(const QList<MimePart> &attachments)
-{
-    m_currentAttachments = attachments;
-    ui->attachmentsListWidget->clear();
-
-    if (attachments.isEmpty()) {
-        ui->attachmentsListWidget->setVisible(false);
-        return;
-    }
-
-    for (int i = 0; i < attachments.size(); ++i) {
-        const MimePart &part = attachments.at(i);
-        QString name = part.filename();
-        if (name.isEmpty())
-            name = tr("attachment-%1").arg(i + 1);
-
-        const double kb = part.body.size() / 1024.0;
-        auto *item = new QListWidgetItem(tr("%1 (%2 KB)").arg(name).arg(kb, 0, 'f', 1));
-        item->setData(Qt::UserRole, i);   // index into m_currentAttachments
-        item->setToolTip(tr("Double-click to save"));
-        ui->attachmentsListWidget->addItem(item);
-    }
-
-    ui->attachmentsListWidget->setVisible(true);
-}
-
-void MainWindow::onAttachmentActivated(QListWidgetItem *item)
-{
-    if (!item)
-        return;
-
-    const int index = item->data(Qt::UserRole).toInt();
-    if (index < 0 || index >= m_currentAttachments.size())
-        return;
-
-    const MimePart &part = m_currentAttachments.at(index);
-    QString suggestedName = part.filename();
-    if (suggestedName.isEmpty())
-        suggestedName = tr("attachment-%1").arg(index + 1);
-
-    const QString path = QFileDialog::getSaveFileName(this, tr("Save Attachment"), suggestedName);
-    if (path.isEmpty())
-        return;
-
-    QFile file(path);
-    if (!file.open(QIODevice::WriteOnly)) {
-        QMessageBox::warning(this, tr("Save Failed"), tr("Could not write to %1").arg(path));
-        return;
-    }
-    file.write(part.body);
-    file.close();
-
-    m_statusBar->showMessage(tr("Saved %1").arg(QFileInfo(path).fileName()));
 }
 
 void MainWindow::startAutoLogin()

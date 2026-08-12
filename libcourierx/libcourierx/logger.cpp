@@ -38,7 +38,9 @@ void Logger::initLogFile()
     const QSettings settings;
     const int maxLogs = settings.value("maxLogFiles", 10).toInt();
 
-    const QString baseDir = (QString(COURIERX_BUILD_TYPE) == "Debug") ? "debug" : QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString baseDir = (QString(COURIERX_BUILD_TYPE) == "Debug") ? "debug"
+                             : QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+
     const QDir logDir(baseDir + "/logs");
 
     if (!logDir.exists() && !logDir.mkpath(".")) {

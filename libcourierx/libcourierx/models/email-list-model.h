@@ -3,6 +3,7 @@
 #include <QAbstractListModel>
 #include <QList>
 
+#include "email-message.h"
 #include "../io/database-manager.h"
 
 
@@ -31,6 +32,7 @@ public:
     QHash<int, QByteArray> roleNames() const override;
     void loadFolder(int accountId, const QString &folderName);
     quint32 uidAt(int row) const;
+    EmailMessage messageAt(int row);
 
 public slots:
     void refresh();

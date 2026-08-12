@@ -66,6 +66,21 @@ quint32 EmailListModel::uidAt(int row) const
     return static_cast<quint32>(m_emails.at(row).imapUid);
 }
 
+EmailMessage EmailListModel::messageAt(int row)
+{
+    if (row < 0 || row >= m_emails.size())
+        return EmailMessage();
+
+    EmailMessage msg;
+    msg.uid = static_cast<quint32>(m_emails.at(row).imapUid);
+    msg.subject = m_emails.at(row).subject;
+    msg.from = m_emails.at(row).sender;
+    msg.to = "todo@example.com";
+    msg.date = m_emails.at(row).dateReceived;
+    msg.seen = m_emails.at(row).isRead;
+    return msg;
+}
+
 void EmailListModel::loadFolder(int accountId, const QString &folderName)
 {
     m_currentAccountId = accountId;
@@ -75,7 +90,7 @@ void EmailListModel::loadFolder(int accountId, const QString &folderName)
 
 void EmailListModel::refresh()
 {
-    if (!m_dbManager || m_currentAccountId == -1 || m_currentFolder.isEmpty()) {
+    if (!m_dbManager || m_currentAccountId <= 0 || m_currentFolder.isEmpty()) {
         return;
     }
 

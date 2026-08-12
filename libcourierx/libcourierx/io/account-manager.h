@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QDebug>
 
 #include "database-manager.h"
 #include "../models/account.h"
@@ -24,6 +25,10 @@ signals:
     void accountLoaded(const Account &account);
     void noSavedAccountFound();
     void accountCleared();
+
+private slots:
+    void onCredentialStoreWriteFinished(const QString &emailAddress, const QString &secretName, bool ok);
+    void onCredentialStoreReadFinished(const QString &emailAddress, const QString &secretName, const QString &value, bool ok);
 
 private:
     static QStringList secretNames();

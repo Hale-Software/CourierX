@@ -4,6 +4,8 @@
 #include <QEvent>
 #include <QCloseEvent>
 #include <QListWidgetItem>
+#include <QPointer>
+#include <QPropertyAnimation>
 
 #include <libcourierx/logger.h>
 #include <libcourierx/models/account.h>
@@ -20,7 +22,9 @@
 #include <libcourierx/io/database-manager.h>
 #include <libcourierx/io/account-manager.h>
 
+#include "MessageView.h"
 #include "MailListItemDelegate.h"
+#include "MainToolBar.h"
 #include "StatusBar.h"
 #include "LoginDialog.h"
 #include "LogViewerDialog.h"
@@ -48,6 +52,9 @@ QT_END_NAMESPACE
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
+
+    friend class LogViewerDialog;
+
 public:
     explicit MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool runInSystemTray = false, QWidget *parent = nullptr);
     ~MainWindow() override;
@@ -74,14 +81,12 @@ private slots:
     void onLoginFailed(const QString &reason);
     void onMessageSelected(const QModelIndex &index);
     void onMessageBodyReady(quint32 uid, const QString &plainTextBody, const QString &htmlBody, const QList<MimePart> &attachments);
-    void onAttachmentActivated(QListWidgetItem *item);
     void onImapError(const QString &message);
     void onCalendarEventsReady(const QVector<CalendarEvent> &events);
     void onCalendarError(const QString &message);
     void onContactsReady(const QVector<ContactCard> &contacts);
     void onContactsError(const QString &message);
-    void actionMessageRendererPlainText_Clicked();
-    void actionMessageRendererHtml_Clicked();
+    void onEmailFolderPaneToggleClicked();
 
     void onSavedAccountLoaded(const Account &account);
     void onNoSavedAccount();
@@ -93,14 +98,13 @@ private slots:
 private:
     void startOptionalSync();
     void renderSelectedMessage();
-    void displayBody(const QString &plainBody, const QString &htmlBody);
-    void displayAttachments(const QList<MimePart> &attachments);
     void startAutoLogin();
 
     bool m_runInBackground;
 
     Ui::MainWindow *ui;
     SystemTrayWidget *m_systemTrayWidget = nullptr;
+    MainToolBar *m_mainToolBar = nullptr;
     StatusBar *m_statusBar = nullptr;
     ImapClient *m_imapClient = nullptr;
     SmtpClient *m_smtpClient = nullptr;
@@ -110,18 +114,23 @@ private:
     MailListModel *m_mailModel = nullptr;
     CalendarEventModel *m_calendarModel = nullptr;
     ContactModel *m_contactModel = nullptr;
+    MessageView *m_messageView = nullptr;
     Account m_account;
     DatabaseManager *m_databaseManager = nullptr;
     AccountManager *m_accountManager = nullptr;
     EmailListModel *m_emailListModel = nullptr;
+    QPropertyAnimation *m_emailFolderPaneAnimation = nullptr;
     const EmailMessage *m_selectedMessage = nullptr;
 
-    LogViewerDialog *m_logViewerDialog = nullptr;
+    QPointer<LogViewerDialog> m_logViewerDialog;
 
     bool m_plainTextRenderer = true;
     quint32 m_selectedUid = 0;
     struct CachedBody { QString plain; QString html; QList<MimePart> attachments; };
     QMap<quint32, CachedBody> m_bodyCache;
     QList<MimePart> m_currentAttachments;
+    int m_messageViewIndex = 0;
+    bool m_emailFolderPaneCollapsed = false;
+    int m_emailFolderPaneExpandedWidth = 200;
 
 };

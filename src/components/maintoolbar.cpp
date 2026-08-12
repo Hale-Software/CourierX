@@ -1,13 +1,149 @@
+#include <QHBoxLayout>
+#include <QMenu>
+#include <QAction>
+
 #include "MainToolBar.h"
 #include "ui_MainToolBar.h"
+#include "RibbonGroup.h"
+#include "RibbonButton.h"
 
 
 MainToolBar::MainToolBar(QWidget *parent) : QWidget(parent), ui(new Ui::MainToolBar)
 {
     ui->setupUi(this);
+/*
+    setStyleSheet(QStringLiteral(R"(
+        QTabWidget::pane { border: none; background: #f3f2f1; }
+        QTabBar::tab { background: transparent; padding: 4px 12px; color: #333333; }
+        QTabBar::tab:selected { border-bottom: 2px solid #0f6cbd; color: #0f6cbd; }
+        QToolButton { border: none; border-radius: 4px; background: transparent; }
+        QToolButton:hover { background: rgba(0, 0, 0, 15); }
+        QToolButton:pressed { background: rgba(0, 0, 0, 30); }
+    )"));
+*/
+    buildHomeTab();
 }
 
 MainToolBar::~MainToolBar()
 {
     delete ui;
+}
+
+void MainToolBar::buildHomeTab()
+{
+    auto *layout = new QHBoxLayout(ui->homeTab);
+    layout->setContentsMargins(4, 2, 4, 2);
+    layout->setSpacing(0);
+
+    // "New Items"
+    auto *newGroup = new RibbonGroup(tr("New"), false, ui->homeTab);
+
+    auto *newItemsButton = newGroup->addButton(QIcon(":/icons/create-email-white.png"), tr("New Email"), true, RibbonButton::Size::Small);
+    newItemsButton->setShortcut(QKeySequence("Ctrl+N"));
+    newItemsButton->setDetailedToolTip(
+        tr("New Item"),
+        tr("Create a new item."));
+
+    auto *newItemsMenu = new QMenu(newItemsButton);
+    QAction *newEmailAction = newItemsMenu->addAction(QIcon(":/icons/envelope-white.png"), tr("Email Message"));
+    newEmailAction->setShortcut(QKeySequence("Ctrl+Shift+M"));
+
+    QAction *newChatAction = newItemsMenu->addAction(QIcon(":/icons/chat-white.png"), tr("Chat"));
+    newChatAction->setEnabled(false);
+
+    QAction *newEventAction = newItemsMenu->addAction(QIcon(":/icons/event-white.png"), tr("Event"));
+    newEventAction->setShortcut(QKeySequence("Ctrl+Shift+A"));
+
+    QAction *newContactAction = newItemsMenu->addAction(QIcon(":/icons/contact-white.png"), tr("Contact"));
+    newContactAction->setShortcut(QKeySequence("Ctrl+Shift+C"));
+
+    QAction *newTaskAction = newItemsMenu->addAction(QIcon(":/icons/task-white.png"), tr("Task"));
+    newTaskAction->setShortcut(QKeySequence("Ctrl+Shift+K"));
+
+    newItemsButton->setDropdownMenu(newItemsMenu, true);
+
+    connect(newItemsButton, &QToolButton::clicked, this, &MainToolBar::newEmailRequested);
+    connect(newEmailAction, &QAction::triggered, this, &MainToolBar::newEmailRequested);
+    connect(newChatAction, &QAction::triggered, this, &MainToolBar::newChatRequested);
+    connect(newEventAction, &QAction::triggered, this, &MainToolBar::newEventRequested);
+    connect(newContactAction, &QAction::triggered, this, &MainToolBar::newContactRequested);
+    connect(newTaskAction, &QAction::triggered, this, &MainToolBar::newTaskRequested);
+
+    layout->addWidget(newGroup);
+
+    // "Motify"
+    auto *motifyGroup = new RibbonGroup(tr("Motify"), false, ui->homeTab);
+
+    auto *deleteItemsButton = motifyGroup->addButton(QIcon(":/icons/garbage-white.png"), tr("Delete"), true, RibbonButton::Size::Small);
+    auto *deleteItemsMenu = new QMenu(deleteItemsButton);
+    QAction *ignoreConversationAction = deleteItemsMenu->addAction(tr("Ignore"));
+    deleteItemsMenu->addSeparator();
+    QAction *cleanupConversationAction = deleteItemsMenu->addAction(tr("Clean Up Conversation"));
+    QAction *cleanupFolderAction = deleteItemsMenu->addAction(tr("Clean Up Folder"));
+    QAction *cleanupFolderAndSubfoldersAction = deleteItemsMenu->addAction(tr("Clean Up Folder and Subfolders"));
+    deleteItemsButton->setDropdownMenu(deleteItemsMenu, true);
+
+    connect(deleteItemsButton, &QToolButton::clicked, this, &MainToolBar::deleteRequested);
+    connect(ignoreConversationAction, &QAction::triggered, this, &MainToolBar::ignoreConversationRequested);
+    connect(cleanupConversationAction, &QAction::triggered, this, &MainToolBar::cleanupConversationRequested);
+    connect(cleanupFolderAction, &QAction::triggered, this, &MainToolBar::cleanupFolderRequested);
+    connect(cleanupFolderAndSubfoldersAction, &QAction::triggered, this, &MainToolBar::cleanupFolderAndSubfoldersRequested);
+
+    auto *archiveItemsButton = motifyGroup->addButton(QIcon(":/icons/archive-white.png"), tr("Archive"), false, RibbonButton::Size::Small);
+
+    connect(archiveItemsButton, &QToolButton::clicked, this, &MainToolBar::archiveRequested);
+
+    auto *moveItemsButton = motifyGroup->addButton(QIcon(":/icons/move-folder-white.png"), tr("Move"), false, RibbonButton::Size::Small);
+    auto *moveItemsMenu = new QMenu(moveItemsButton);
+    QAction *moveContactsAction = moveItemsMenu->addAction(tr("Contacts"));
+    moveItemsMenu->addSeparator();
+    QAction *moveToFolderAction = moveItemsMenu->addAction(tr("To Folder"));
+    QAction *copyToFolderAction = moveItemsMenu->addAction(tr("To Folder"));
+    QAction *alwaysMoveMessagesInThisConversationAction = moveItemsMenu->addAction(tr("Always Move Messages in This Conversation"));
+    moveItemsButton->setDropdownMenu(moveItemsMenu, false);
+
+    connect(moveContactsAction, &QAction::triggered, this, &MainToolBar::moveContactsRequested);
+    connect(moveToFolderAction, &QAction::triggered, this, &MainToolBar::moveToFolderRequested);
+    connect(copyToFolderAction, &QAction::triggered, this, &MainToolBar::copyToFolderRequested);
+    connect(alwaysMoveMessagesInThisConversationAction, &QAction::triggered, this, &MainToolBar::alwaysMoveMessagesInThisConversationToFolderRequested);
+
+    layout->addWidget(motifyGroup);
+
+    // "Replying"
+    auto *replyGroup = new RibbonGroup(tr("Replying"), false, ui->homeTab);
+
+    auto *replyButton = replyGroup->addButton(QIcon(":/icons/reply-white.png"), tr("Reply"), true, RibbonButton::Size::Small);
+    auto *replyAllButton = replyGroup->addButton(QIcon(":/icons/reply-white.png"), tr("Reply All"), true, RibbonButton::Size::Small);
+    auto *forwardButton = replyGroup->addButton(QIcon(":/icons/right-arrow-long-white.png"), tr("Forward"), true, RibbonButton::Size::Small);
+
+    connect(replyButton, &QToolButton::clicked, this, &MainToolBar::replyRequested);
+    connect(replyAllButton, &QToolButton::clicked, this, &MainToolBar::replyAllRequested);
+    connect(forwardButton, &QToolButton::clicked, this, &MainToolBar::forwardRequested);
+
+    layout->addWidget(replyGroup);
+
+    // "Marking"
+    auto *markGroup = new RibbonGroup(tr("Marking"), false, ui->homeTab);
+
+    auto *toggleReadButton = markGroup->addButton(QIcon(":/icons/email-read-white.png"), tr("Unread/Read"), true, RibbonButton::Size::Small);
+    auto *flagButton = markGroup->addButton(QIcon(":/icons/flag-white.png"), tr("Flag"), false, RibbonButton::Size::Small);
+    auto *flagButtonMenu = new QMenu(flagButton);
+    QAction *flagAsImportantAction = flagButtonMenu->addAction(tr("Important"));
+    flagButton->setDropdownMenu(flagButtonMenu, false);
+
+    connect(toggleReadButton, &QToolButton::clicked, this, &MainToolBar::readUnreadRequested);
+    connect(flagAsImportantAction, &QAction::triggered, this, &MainToolBar::flagAsImportantRequested);
+
+    layout->addWidget(markGroup);
+
+    // "Connectivity"
+    auto *connectivityGroup = new RibbonGroup(tr("Connectivity"), false, ui->homeTab);
+
+    auto *sendReceiveAllButton = connectivityGroup->addButton(QIcon(":/icons/refresh-white.png"), tr("Send/Receive All Folders"), true, RibbonButton::Size::Small);
+
+    connect(sendReceiveAllButton, &QToolButton::clicked, this, &MainToolBar::sendReceiveAllFoldersRequested);
+
+    layout->addWidget(connectivityGroup);
+
+    layout->addStretch(1);
 }

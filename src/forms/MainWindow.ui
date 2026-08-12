@@ -41,6 +41,9 @@
       </property>
       <item>
        <layout class="QHBoxLayout" name="horizontalLayout">
+        <property name="spacing">
+         <number>12</number>
+        </property>
         <property name="bottomMargin">
          <number>0</number>
         </property>
@@ -143,129 +146,60 @@
             </property>
            </spacer>
           </item>
-          <item>
-           <widget class="QPushButton" name="messageRendererPlainTextButton">
-            <property name="toolTip">
-             <string>Use PlainText Renderer</string>
-            </property>
-            <property name="text">
-             <string/>
-            </property>
-            <property name="icon">
-             <iconset resource="courierx.qrc">
-              <normaloff>:/icons/test-white.png</normaloff>:/icons/test-white.png</iconset>
-            </property>
-            <property name="iconSize">
-             <size>
-              <width>24</width>
-              <height>24</height>
-             </size>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <widget class="QPushButton" name="messageRendererWebViewButton">
-            <property name="toolTip">
-             <string>Use WebView Renderer</string>
-            </property>
-            <property name="text">
-             <string/>
-            </property>
-            <property name="icon">
-             <iconset resource="courierx.qrc">
-              <normaloff>:/icons/test-checked-white.png</normaloff>:/icons/test-checked-white.png</iconset>
-            </property>
-            <property name="iconSize">
-             <size>
-              <width>24</width>
-              <height>24</height>
-             </size>
-            </property>
-           </widget>
-          </item>
-          <item>
-           <spacer name="verticalSpacer_2">
-            <property name="orientation">
-             <enum>Qt::Orientation::Vertical</enum>
-            </property>
-            <property name="sizeHint" stdset="0">
-             <size>
-              <width>20</width>
-              <height>40</height>
-             </size>
-            </property>
-           </spacer>
-          </item>
          </layout>
         </item>
         <item>
          <layout class="QVBoxLayout" name="verticalLayout_2">
           <item>
-           <widget class="QWidget" name="widget" native="true">
-            <property name="minimumSize">
-             <size>
-              <width>0</width>
-              <height>64</height>
-             </size>
-            </property>
-            <property name="styleSheet">
-             <string notr="true">background-color: rgb(255, 0, 0);</string>
-            </property>
-           </widget>
-          </item>
-          <item>
            <widget class="QStackedWidget" name="stackedWidget">
             <widget class="QWidget" name="emailPage">
-             <layout class="QVBoxLayout" name="verticalLayout_11">
+             <layout class="QHBoxLayout" name="horizontalLayout_2" stretch="0,1">
+              <item>
+               <layout class="QVBoxLayout" name="verticalLayout_4">
+                <item>
+                 <layout class="QHBoxLayout" name="horizontalLayout_3">
+                  <property name="bottomMargin">
+                   <number>0</number>
+                  </property>
+                  <item>
+                   <spacer name="horizontalSpacer">
+                    <property name="orientation">
+                     <enum>Qt::Orientation::Horizontal</enum>
+                    </property>
+                    <property name="sizeType">
+                     <enum>QSizePolicy::Policy::Expanding</enum>
+                    </property>
+                    <property name="sizeHint" stdset="0">
+                     <size>
+                      <width>40</width>
+                      <height>20</height>
+                     </size>
+                    </property>
+                   </spacer>
+                  </item>
+                  <item>
+                   <widget class="QPushButton" name="emailFolderViewToggleButton">
+                    <property name="text">
+                     <string/>
+                    </property>
+                    <property name="icon">
+                     <iconset resource="courierx.qrc">
+                      <normaloff>:/icons/left-arrow-short-white.png</normaloff>:/icons/left-arrow-short-white.png</iconset>
+                    </property>
+                   </widget>
+                  </item>
+                 </layout>
+                </item>
+                <item>
+                 <widget class="QTreeView" name="emailFolderTreeView"/>
+                </item>
+               </layout>
+              </item>
               <item>
                <widget class="QSplitter" name="splitter">
                 <property name="orientation">
                  <enum>Qt::Orientation::Horizontal</enum>
                 </property>
-                <widget class="QWidget" name="">
-                 <layout class="QVBoxLayout" name="verticalLayout_4">
-                  <property name="rightMargin">
-                   <number>0</number>
-                  </property>
-                  <item>
-                   <layout class="QHBoxLayout" name="horizontalLayout_3">
-                    <property name="bottomMargin">
-                     <number>0</number>
-                    </property>
-                    <item>
-                     <spacer name="horizontalSpacer">
-                      <property name="orientation">
-                       <enum>Qt::Orientation::Horizontal</enum>
-                      </property>
-                      <property name="sizeType">
-                       <enum>QSizePolicy::Policy::Expanding</enum>
-                      </property>
-                      <property name="sizeHint" stdset="0">
-                       <size>
-                        <width>40</width>
-                        <height>20</height>
-                       </size>
-                      </property>
-                     </spacer>
-                    </item>
-                    <item>
-                     <widget class="QPushButton" name="emailFolderViewToggleButton">
-                      <property name="text">
-                       <string/>
-                      </property>
-                      <property name="icon">
-                       <iconset resource="courierx.qrc">
-                        <normaloff>:/icons/left-arrow-short-white.png</normaloff>:/icons/left-arrow-short-white.png</iconset>
-                      </property>
-                     </widget>
-                    </item>
-                   </layout>
-                  </item>
-                  <item>
-                   <widget class="QTreeView" name="emailFolderTreeView"/>
-                  </item>
-                 </layout>
-                </widget>
                 <widget class="QListView" name="emailListView">
                  <property name="sizePolicy">
                   <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
@@ -282,58 +216,6 @@
                   </sizepolicy>
                  </property>
                  <widget class="QWidget" name="emailEmptyViewPage"/>
-                 <widget class="QWidget" name="emailTextBrowserPage">
-                  <layout class="QVBoxLayout" name="verticalLayout_8">
-                   <item>
-                    <widget class="QTextBrowser" name="textBrowser"/>
-                   </item>
-                  </layout>
-                 </widget>
-                 <widget class="QWidget" name="emailWebEnginePage">
-                  <layout class="QVBoxLayout" name="verticalLayout_9">
-                   <property name="leftMargin">
-                    <number>0</number>
-                   </property>
-                   <property name="topMargin">
-                    <number>0</number>
-                   </property>
-                   <property name="rightMargin">
-                    <number>0</number>
-                   </property>
-                   <property name="bottomMargin">
-                    <number>0</number>
-                   </property>
-                   <item>
-                    <widget class="QTextBrowser" name="htmlBrowser">
-                     <property name="sizePolicy">
-                      <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-                       <horstretch>1</horstretch>
-                       <verstretch>0</verstretch>
-                      </sizepolicy>
-                     </property>
-                    </widget>
-                   </item>
-                   <item>
-                    <widget class="QListWidget" name="attachmentsListWidget">
-                     <property name="maximumSize">
-                      <size>
-                       <width>16777215</width>
-                       <height>90</height>
-                      </size>
-                     </property>
-                     <property name="toolTip">
-                      <string>Double-click an attachment to save it</string>
-                     </property>
-                     <property name="flow">
-                      <enum>QListView::Flow::LeftToRight</enum>
-                     </property>
-                     <property name="isWrapping" stdset="0">
-                      <bool>true</bool>
-                     </property>
-                    </widget>
-                   </item>
-                  </layout>
-                 </widget>
                 </widget>
                </widget>
               </item>

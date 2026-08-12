@@ -2,6 +2,7 @@
 #include <QDebug>
 
 #include "imap-client.h"
+#include "../libcourierx.h"
 
 
 ImapClient::ImapClient(DatabaseManager *dbManager, QObject *parent)
@@ -16,6 +17,8 @@ ImapClient::ImapClient(DatabaseManager *dbManager, QObject *parent)
 
 void ImapClient::connectAndLogin(const Account &account)
 {
+    qCDebug(logIMAP) << "Connecting to IMAP server " << account.imapHost << account.imapPort << "...";
+
     m_account = account;
     m_state = State::Connecting;
     m_buffer.clear();
@@ -23,10 +26,13 @@ void ImapClient::connectAndLogin(const Account &account)
     m_socket.connectToHostEncrypted(account.imapHost, account.imapPort);
 }
 
-void ImapClient::fetchNewMail(int accountId, const QString &folderName)
+void ImapClient::fetchNewMail(const int accountId, const QString &folderName)
 {
+    qCDebug(logIMAP) << "Fetching new mail for account " << accountId << " in folder " << folderName << "...";
+
     if (m_state != State::Idle) {
-        emit errorOccurred(QStringLiteral("IMAP client busy"));
+        qCWarning(logIMAP) << "IMAP client busy";
+        emit errorOccurred("IMAP client busy");
         return;
     }
 
@@ -38,14 +44,66 @@ void ImapClient::fetchNewMail(int accountId, const QString &folderName)
     sendCommand(QStringLiteral("SELECT %1").arg(folderName));
 }
 
-void ImapClient::enterIdleState(int accountId, const QString &folderName)
+void ImapClient::fetchMessageList(int accountId, const QString &folder, int maxCount)
 {
+    qCDebug(logIMAP) << "Fetching message list for folder " << folder << " (max " << maxCount << ")...";
+
+    if (m_isIdling) {
+        qCDebug(logIMAP) << "IMAP client is IDLE, queuing fetch";
+        m_pendingIdleAction = [this, accountId, folder, maxCount]() { fetchMessageList(accountId, folder, maxCount); };
+        exitIdleState();
+        return;
+    }
+    if (m_state != State::Idle) {
+        qCWarning(logIMAP) << "IMAP client busy";
+        emit errorOccurred("IMAP client busy");
+        return;
+    }
+
+    m_requestedMaxCount = maxCount;
+    m_state = State::Selecting;
+    sendCommand(QStringLiteral("SELECT %1").arg(folder));
+}
+
+void ImapClient::fetchMessageBody(quint32 uid)
+{
+    qCDebug(logIMAP) << "Fetching message body for UID " << uid << "...";
+
+    if (m_isIdling) {
+        qCDebug(logIMAP) << "IMAP client is IDLE, queuing fetch";
+        m_pendingIdleAction = [this, uid]() { fetchMessageBody(uid); };
+        exitIdleState();
+        return;
+    }
+    if (m_state != State::Idle) {
+        qCWarning(logIMAP) << "IMAP client busy";
+        emit errorOccurred(QStringLiteral("IMAP client busy"));
+        return;
+    }
+
+    m_pendingBodyUid = uid;
+    m_state = State::FetchingBody;
+    // BODY.PEEK[] (not BODY.PEEK[TEXT]) fetches the full raw message
+    // including headers -- MimeParser needs the headers to find
+    // Content-Type/boundary for multipart messages. Costs more bytes on
+    // the wire than fetching just the text part; a BODYSTRUCTURE-driven
+    // fetch of only the needed part(s) would be the "proper" way, but
+    // that's real added complexity for a later pass.
+    sendCommand(QStringLiteral("UID FETCH %1 (BODY.PEEK[])").arg(uid));
+}
+
+void ImapClient::enterIdleState(const int accountId, const QString &folderName)
+{
+    qCDebug(logIMAP) << "Entering IMAP IDLE mode for account " << accountId << " in folder " << folderName << "...";
+
     m_idleModeEnabled = true;
     m_idleAccountId = accountId;
     m_idleFolder = folderName;
 
-    if (!m_socket.isOpen() || m_state != State::Idle || m_isIdling)
+    if (!m_socket.isOpen() || m_state != State::Idle || m_isIdling) {
+        qCWarning(logIMAP) << "Failed to enter IDLE mode";
         return;
+    }
 
     m_currentTag = nextTag();
     sendRawLine(m_currentTag + QStringLiteral(" IDLE"));
@@ -56,6 +114,8 @@ void ImapClient::enterIdleState(int accountId, const QString &folderName)
 
 void ImapClient::exitIdleState()
 {
+    qCDebug(logIMAP) << "Exiting IMAP IDLE mode...";
+
     if (!m_isIdling)
         return;
 
@@ -65,6 +125,21 @@ void ImapClient::exitIdleState()
     sendRawLine(QStringLiteral("DONE"));
     m_isIdling = false;
     qCDebug(logIMAP) << "Sent DONE to end IMAP IDLE";
+}
+
+void ImapClient::disconnectFromHost()
+{
+    if (m_state != State::Disconnected) {
+        if (m_isIdling)
+            exitIdleState();
+        sendCommand(QStringLiteral("LOGOUT"));
+        m_socket.disconnectFromHost();
+        m_state = State::Disconnected;
+        m_isIdling = false;
+        m_idleModeEnabled = false;
+        m_idleAccountId = -1;
+        m_pendingIdleAction = nullptr;
+    }
 }
 
 void ImapClient::onEncrypted()
@@ -94,6 +169,8 @@ void ImapClient::sendRawLine(const QString &line)
 
 void ImapClient::beginLogin()
 {
+    qCDebug(logIMAP) << "Logging in to IMAP server...";
+
     if (m_account.provider == MailProvider::Gmail) {
         const QByteArray token =
             OAuthUtils::buildXOAuth2Token(m_account.emailAddress, m_account.oauthAccessToken);
@@ -272,12 +349,8 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
 
         case State::FetchingNewMail: {
             m_state = State::Idle;
+            QList<EmailRecord> newMessages;
 
-            // A UID FETCH for "lastUid+1:*" can legitimately return nothing,
-            // but some servers echo the highest existing UID even when it
-            // doesn't satisfy the range; guard against re-inserting anything
-            // we've already recorded.
-            int insertedCount = 0;
             for (const EmailMessage &msg : std::as_const(m_pendingMessages)) {
                 if (msg.uid == 0 || msg.uid <= static_cast<quint32>(m_newMailLastUid))
                     continue;
@@ -292,13 +365,11 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
                 record.dateReceived = msg.date;
                 record.isRead = msg.seen;
 
-                if (m_dbManager->insertEmail(record))
-                    ++insertedCount;
-
+                newMessages.append(record);
                 m_cache.insert(msg.uid, msg);
             }
 
-            m_pendingMessages.clear();
+            int insertedCount = m_dbManager->insertEmails(newMessages);
             if (insertedCount > 0)
                 emit newMailArrived(insertedCount);
             break;
@@ -385,6 +456,65 @@ QString decodeMimeHeaderWord(const QString &raw)
     return result;
 }
 
+// Qt::RFC2822Date parsing is stricter than what real mail servers actually
+// send, so QDateTime::fromString(..., Qt::RFC2822Date) rejects a fair
+// number of otherwise-legible Date headers and leaves date_received null.
+// Three deviations account for most real-world failures:
+//   - a trailing parenthetical zone comment, e.g. "+0000 (UTC)"
+//   - a named zone abbreviation instead of a numeric offset, e.g. "EST"
+//   - a missing seconds field, e.g. "10:15" instead of "10:15:00"
+// Normalize those and retry rather than giving up on the first failure.
+QDateTime parseImapDate(const QString &raw)
+{
+    static const QRegularExpression trailingComment(QStringLiteral("\\s*\\([^)]*\\)\\s*$"));
+    static const QRegularExpression timeNoSecondsRe(QStringLiteral("\\b(\\d{1,2}:\\d{2})\\b(?!:)"));
+    static const QMap<QString, QString> namedZones = {
+        {QStringLiteral("UT"),  QStringLiteral("+0000")},
+        {QStringLiteral("GMT"), QStringLiteral("+0000")},
+        {QStringLiteral("UTC"), QStringLiteral("+0000")},
+        {QStringLiteral("EST"), QStringLiteral("-0500")},
+        {QStringLiteral("EDT"), QStringLiteral("-0400")},
+        {QStringLiteral("CST"), QStringLiteral("-0600")},
+        {QStringLiteral("CDT"), QStringLiteral("-0500")},
+        {QStringLiteral("MST"), QStringLiteral("-0700")},
+        {QStringLiteral("MDT"), QStringLiteral("-0600")},
+        {QStringLiteral("PST"), QStringLiteral("-0800")},
+        {QStringLiteral("PDT"), QStringLiteral("-0700")},
+    };
+
+    QString base = raw.trimmed();
+    base.remove(trailingComment);
+    base = base.simplified();
+
+    QVector<QString> candidates;
+    candidates << base;
+
+    for (auto it = namedZones.constBegin(); it != namedZones.constEnd(); ++it) {
+        if (base.endsWith(it.key()))
+            candidates << (base.chopped(it.key().size()) + it.value()).simplified();
+    }
+
+    // For every candidate gathered so far, also try a version with ":00"
+    // seconds inserted, in case both problems are present at once.
+    const int existingCount = candidates.size();
+    for (int i = 0; i < existingCount; ++i) {
+        const auto m = timeNoSecondsRe.match(candidates.at(i));
+        if (m.hasMatch()) {
+            QString withSeconds = candidates.at(i);
+            withSeconds.insert(m.capturedEnd(1), QStringLiteral(":00"));
+            candidates << withSeconds;
+        }
+    }
+
+    for (const QString &candidate : std::as_const(candidates)) {
+        const QDateTime dt = QDateTime::fromString(candidate, Qt::RFC2822Date);
+        if (dt.isValid())
+            return dt;
+    }
+
+    return QDateTime();
+}
+
 } // namespace
 
 void ImapClient::parseFetchListLine(const QByteArray &line, const QVector<QByteArray> &literals)
@@ -446,7 +576,7 @@ void ImapClient::parseFetchListLine(const QByteArray &line, const QVector<QByteA
 
     auto dateMatch = dateRe.match(headerText);
     if (dateMatch.hasMatch())
-        msg.date = QDateTime::fromString(dateMatch.captured(1).trimmed(), Qt::RFC2822Date);
+        msg.date = parseImapDate(dateMatch.captured(1));
 
     // Collapse to a single line for the Outlook-style preview -- this is
     // raw body text (no quoted-printable/charset decoding), fine for a
@@ -474,59 +604,6 @@ void ImapClient::parseFetchBodyLine(const QByteArray &line, const QByteArray &ra
     entry.bodyHtml = parsed.htmlBody;
     entry.attachments = parsed.attachments;   // NEW
     entry.bodyLoaded = true;
-}
-
-void ImapClient::fetchMessageList(const QString &folder, int maxCount)
-{
-    if (m_isIdling) {
-        m_pendingIdleAction = [this, folder, maxCount]() { fetchMessageList(folder, maxCount); };
-        exitIdleState();
-        return;
-    }
-    if (m_state != State::Idle) {
-        emit errorOccurred(QStringLiteral("IMAP client busy"));
-        return;
-    }
-    m_requestedMaxCount = maxCount;
-    m_state = State::Selecting;
-    sendCommand(QStringLiteral("SELECT %1").arg(folder));
-}
-
-void ImapClient::fetchMessageBody(quint32 uid)
-{
-    if (m_isIdling) {
-        m_pendingIdleAction = [this, uid]() { fetchMessageBody(uid); };
-        exitIdleState();
-        return;
-    }
-    if (m_state != State::Idle) {
-        emit errorOccurred(QStringLiteral("IMAP client busy"));
-        return;
-    }
-    m_pendingBodyUid = uid;
-    m_state = State::FetchingBody;
-    // BODY.PEEK[] (not BODY.PEEK[TEXT]) fetches the full raw message
-    // including headers -- MimeParser needs the headers to find
-    // Content-Type/boundary for multipart messages. Costs more bytes on
-    // the wire than fetching just the text part; a BODYSTRUCTURE-driven
-    // fetch of only the needed part(s) would be the "proper" way, but
-    // that's real added complexity for a later pass.
-    sendCommand(QStringLiteral("UID FETCH %1 (BODY.PEEK[])").arg(uid));
-}
-
-void ImapClient::disconnectFromHost()
-{
-    if (m_state != State::Disconnected) {
-        if (m_isIdling)
-            exitIdleState();
-        sendCommand(QStringLiteral("LOGOUT"));
-        m_socket.disconnectFromHost();
-        m_state = State::Disconnected;
-        m_isIdling = false;
-        m_idleModeEnabled = false;
-        m_idleAccountId = -1;
-        m_pendingIdleAction = nullptr;
-    }
 }
 
 void ImapClient::onSslErrors(const QList<QSslError> &errors)

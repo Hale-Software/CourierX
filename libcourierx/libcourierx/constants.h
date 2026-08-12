@@ -2,6 +2,7 @@
 
 #include <QString>
 
+
 // Google
 QString const GOOGLE_IMAP_HOST_URL = "imap.gmail.com";
 quint16 const GOOGLE_IMAP_PORT = 993;
@@ -24,3 +25,7 @@ QString const ICLOUD_CONTACTS_URL = "https://contacts.icloud.com/.well-known/car
 
 // Misc
 QString const LOG_UPLOAD_URL = "https://www.website.com/api/crash-report";
+QString const DEFAULT_DATABASE_FILE_NAME = "courierx_cache.sqlite";
+QString const CREDENTIAL_STORE_ACCESS_TOKEN_KEY_NAME = "oauthAccessToken";
+QString const CREDENTIAL_STORE_REFRESH_TOKEN_KEY_NAME = "oauthRefreshToken";
+QString const CREDENTIAL_STORE_APP_SPECIFIC_PASSWORD_KEY_NAME = "appSpecificPassword";

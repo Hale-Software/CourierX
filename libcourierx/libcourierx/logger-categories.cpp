@@ -11,3 +11,4 @@ Q_LOGGING_CATEGORY(logCalDav, "CalDAV");
 Q_LOGGING_CATEGORY(logCardDav, "CardDAV");
 Q_LOGGING_CATEGORY(logGoogle, "Google");
 Q_LOGGING_CATEGORY(logICloud, "iCloud");
+Q_LOGGING_CATEGORY(logDB, "Database");

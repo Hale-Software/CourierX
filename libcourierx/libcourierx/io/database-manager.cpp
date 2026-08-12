@@ -7,8 +7,7 @@
 #include <QDebug>
 
 #include "database-manager.h"
-#include "../logger.h"
-#include <libcourierx/config.h>
+#include "../libcourierx.h"
 
 
 DatabaseManager::DatabaseManager(QObject *parent) : QObject(parent) {}
@@ -22,10 +21,14 @@ DatabaseManager::~DatabaseManager()
 
 bool DatabaseManager::initializeCache()
 {
-    const QString dataDir = (QString(COURIERX_BUILD_TYPE) == "Debug") ? "debug" : QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    qCDebug(logDB) << "Initializing database cache...";
+
+    const QString dataDir = (QString(COURIERX_BUILD_TYPE) == "Debug") ? "debug"
+                             : QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+
     QDir().mkpath(dataDir);
 
-    QString dbPath = dataDir + "/courierx_cache.sqlite";
+    const QString dbPath = dataDir + "/" + QString(DEFAULT_DATABASE_FILE_NAME);
 
     if (QSqlDatabase::contains(QSqlDatabase::defaultConnection)) {
         m_db = QSqlDatabase::database(QSqlDatabase::defaultConnection);
@@ -35,18 +38,24 @@ bool DatabaseManager::initializeCache()
     }
 
     if (!m_db.open()) {
-        qCWarning(logFileSystem) << "Failed to open cache database: " << m_db.lastError().text();
+        qCCritical(logDB) << "Failed to open cache database: " << m_db.lastError().text();
         return false;
     }
 
-    if (!createTables())
+    if (!createTables()) {
+        qCCritical(logDB) << "Failed to create database tables: " << m_db.lastError().text()
+                          << " - " << m_db.lastError().text();
         return false;
+    }
 
+    qCDebug(logDB) << "Database cache initialized.";
     return migrateAccountsTable() && migrateEmailsTable();
 }
 
-int DatabaseManager::getLastUid(int accountId, const QString &folderName)
+int DatabaseManager::getLastUid(const int accountId, const QString &folderName) const
 {
+    qCDebug(logDB) << "Getting last UID for account ID " << accountId << "in folder " << folderName << "...";
+
     QSqlQuery query(m_db);
 
     query.prepare("SELECT MAX(imap_uid) FROM emails WHERE account_id = :accId AND folder_name = :folder");
@@ -61,10 +70,11 @@ int DatabaseManager::getLastUid(int accountId, const QString &folderName)
 
 bool DatabaseManager::insertEmail(const EmailRecord &email)
 {
-    QSqlQuery query(m_db);
+    qCDebug(logDB) << "Inserting email into database...";
 
+    QSqlQuery query(m_db);
     query.prepare(R"(
-        INSERT INTO emails (account_id, folder_name, imap_uid, sender, subject, snippet, date_received, is_read)
+        INSERT OR IGNORE INTO emails (account_id, folder_name, imap_uid, sender, subject, snippet, date_received, is_read)
         VALUES (:accId, :folder, :uid, :sender, :subject, :snippet, :date, :isRead)
     )");
 
@@ -78,16 +88,58 @@ bool DatabaseManager::insertEmail(const EmailRecord &email)
     query.bindValue(":isRead", email.isRead);
 
     if (!query.exec()) {
-        qCWarning(logFileSystem) << "Failed to insert email:" << query.lastError().text();
+        qCCritical(logDB) << "Failed to insert email into database: " << query.lastError().text();
         return false;
     }
 
-    emit databaseUpdated();
-    return true;
+    if (query.numRowsAffected() > 0) {
+        qCDebug(logDB) << "Email inserted into database";
+        emit databaseUpdated();
+        return true;
+    }
+
+    qCDebug(logDB) << "Email already exists in database";
+    return false;
 }
 
-bool DatabaseManager::saveAccountMetadata(const Account &account)
+int DatabaseManager::insertEmails(const QList<EmailRecord> &emails)
 {
+    qCDebug(logDB) << "Inserting " << emails.size() << " emails into database...";
+
+    QSqlQuery query(m_db);
+    int numInserted = 0;
+
+    for (const auto &email : emails) {
+        query.prepare(R"(
+            INSERT OR IGNORE INTO emails (account_id, folder_name, imap_uid, sender, subject, snippet, date_received, is_read)
+            VALUES (:accId, :folder, :uid, :sender, :subject, :snippet, :date, :isRead)
+        )");
+
+        query.bindValue(":accId", email.accountId);
+        query.bindValue(":folder", email.folderName);
+        query.bindValue(":uid", email.imapUid);
+        query.bindValue(":sender", email.sender);
+        query.bindValue(":subject", email.subject);
+        query.bindValue(":snippet", email.snippet);
+        query.bindValue(":date", email.dateReceived.toString(Qt::ISODate));
+        query.bindValue(":isRead", email.isRead);
+
+        if (!query.exec()) {
+            qCWarning(logDB) << "Failed to insert email into database: " << query.lastError().text();
+        } else {
+            qCDebug(logDB) << "Email inserted into database";
+            numInserted++;
+        }
+    }
+
+    emit databaseUpdated();
+    return numInserted;
+}
+
+bool DatabaseManager::saveAccountMetadata(const Account &account) const
+{
+    qCDebug(logDB) << "Saving account metadata...";
+
     QSqlQuery query(m_db);
     query.prepare(R"(
         INSERT INTO accounts (email_address, provider, display_name, imap_host, imap_port,
@@ -124,14 +176,18 @@ bool DatabaseManager::saveAccountMetadata(const Account &account)
     query.bindValue(":lastUsedAt", QDateTime::currentDateTimeUtc().toString(Qt::ISODate));
 
     if (!query.exec()) {
-        qCWarning(logFileSystem) << "Failed to save account metadata: " << query.lastError().text();
+        qCCritical(logDB) << "Failed to save account metadata: " << query.lastError().text();
         return false;
     }
+
+    qCDebug(logDB) << "Account metadata saved";
     return true;
 }
 
-bool DatabaseManager::loadAccountMetadata(Account &outAccount)
+bool DatabaseManager::loadAccountMetadata(Account &outAccount) const
 {
+    qCDebug(logDB) << "Loading account metadata...";
+
     QSqlQuery query(m_db);
     query.prepare(R"(
         SELECT account_id, email_address, provider, display_name, imap_host, imap_port,
@@ -143,7 +199,7 @@ bool DatabaseManager::loadAccountMetadata(Account &outAccount)
     )");
 
     if (!query.exec()) {
-        qCWarning(logFileSystem) << "Failed to load account metadata: " << query.lastError().text();
+        qCCritical(logDB) << "Failed to load account metadata from database: " << query.lastError().text();
         return false;
     }
     if (!query.next())
@@ -162,11 +218,14 @@ bool DatabaseManager::loadAccountMetadata(Account &outAccount)
     outAccount.caldavWellKnownUrl  = query.value(10).toString();
     outAccount.carddavWellKnownUrl = query.value(11).toString();
 
+    qCDebug(logDB) << "Account metadata loaded";
     return true;
 }
 
-int DatabaseManager::findAccountId(const QString &emailAddress)
+int DatabaseManager::findAccountId(const QString &emailAddress) const
 {
+    qCDebug(logDB) << "Finding account ID for email address " << emailAddress << "...";
+
     QSqlQuery query(m_db);
     query.prepare(QStringLiteral("SELECT account_id FROM accounts WHERE email_address = :email"));
     query.bindValue(":email", emailAddress);
@@ -175,21 +234,27 @@ int DatabaseManager::findAccountId(const QString &emailAddress)
     return -1;
 }
 
-bool DatabaseManager::clearAccountMetadata()
+bool DatabaseManager::clearAccountMetadata() const
 {
+    qCDebug(logDB) << "Clearing account metadata...";
+
     QSqlQuery query(m_db);
     if (!query.exec(QStringLiteral("DELETE FROM accounts"))) {
-        qCWarning(logFileSystem) << "Failed to clear saved account: " << query.lastError().text();
+        qCCritical(logDB) << "Failed to clear saved account: " << query.lastError().text();
         return false;
     }
+
+    qCDebug(logDB) << "Account metadata cleared";
     return true;
 }
 
-bool DatabaseManager::createTables()
+bool DatabaseManager::createTables() const
 {
+    qCDebug(logDB) << "Creating database tables...";
+
     QSqlQuery query(m_db);
 
-    QString createAccountsTable = R"(
+    const QString createAccountsTable = R"(
         CREATE TABLE IF NOT EXISTS accounts (
             account_id INTEGER PRIMARY KEY AUTOINCREMENT,
             email_address TEXT UNIQUE
@@ -197,11 +262,12 @@ bool DatabaseManager::createTables()
     )";
 
     if (!query.exec(createAccountsTable)) {
-        qCWarning(logFileSystem) << "Failed to create accounts table: " << query.lastError().text();
+        qCCritical(logDB) << "Failed to create accounts table: " << query.lastError().text();
         return false;
     }
+    qCDebug(logDB) << "Accounts tables created";
 
-    QString createEmailsTable = R"(
+    const QString createEmailsTable = R"(
         CREATE TABLE IF NOT EXISTS emails (
             email_id INTEGER PRIMARY KEY AUTOINCREMENT,
             account_id INTEGER,
@@ -217,18 +283,21 @@ bool DatabaseManager::createTables()
     )";
 
     if (!query.exec(createEmailsTable)) {
-        qCWarning(logFileSystem) << "Failed to create emails table: " << query.lastError().text();
+        qCCritical(logDB) << "Failed to create emails table: " << query.lastError().text();
         return false;
     }
+    qCDebug(logDB) << "Emails tables created";
 
     return true;
 }
 
-bool DatabaseManager::migrateAccountsTable()
+bool DatabaseManager::migrateAccountsTable() const
 {
+    qCDebug(logDB) << "Migrating accounts table...";
+
     QSqlQuery pragma(m_db);
     if (!pragma.exec(QStringLiteral("PRAGMA table_info(accounts)"))) {
-        qCWarning(logFileSystem) << "Failed to inspect accounts table: " << pragma.lastError().text();
+        qCCritical(logDB) << "Failed to inspect accounts table: " << pragma.lastError().text();
         return false;
     }
 
@@ -238,17 +307,17 @@ bool DatabaseManager::migrateAccountsTable()
 
     struct ColumnDef { const char *name; const char *type; };
     static const ColumnDef expectedColumns[] = {
-        { "provider",       "INTEGER DEFAULT 0" },
-        { "display_name",   "TEXT" },
-        { "imap_host",      "TEXT" },
-        { "imap_port",      "INTEGER" },
-        { "smtp_host",      "TEXT" },
-        { "smtp_port",      "INTEGER" },
-        { "sync_calendar",  "INTEGER DEFAULT 0" },
-        { "sync_contacts",  "INTEGER DEFAULT 0" },
-        { "caldav_url",     "TEXT" },
-        { "carddav_url",    "TEXT" },
-        { "last_used_at",   "TEXT" },
+        { .name = "provider",       .type = "INTEGER DEFAULT 0" },
+        { .name = "display_name",   .type = "TEXT" },
+        { .name = "imap_host",      .type = "TEXT" },
+        { .name = "imap_port",      .type = "INTEGER" },
+        { .name = "smtp_host",      .type = "TEXT" },
+        { .name = "smtp_port",      .type = "INTEGER" },
+        { .name = "sync_calendar",  .type = "INTEGER DEFAULT 0" },
+        { .name = "sync_contacts",  .type = "INTEGER DEFAULT 0" },
+        { .name = "caldav_url",     .type = "TEXT" },
+        { .name = "carddav_url",    .type = "TEXT" },
+        { .name = "last_used_at",   .type = "TEXT" },
     };
 
     for (const auto &col : expectedColumns) {
@@ -257,19 +326,22 @@ bool DatabaseManager::migrateAccountsTable()
 
         QSqlQuery alter(m_db);
         if (!alter.exec(QStringLiteral("ALTER TABLE accounts ADD COLUMN %1 %2").arg(QString::fromLatin1(col.name), QString::fromLatin1(col.type)))) {
-            qCWarning(logFileSystem) << "Failed to add accounts column" << col.name << ":" << alter.lastError().text();
+            qCCritical(logDB) << "Failed to add accounts column" << col.name << ":" << alter.lastError().text();
             return false;
         }
     }
 
+    qCDebug(logDB) << "Accounts table migrated";
     return true;
 }
 
-bool DatabaseManager::migrateEmailsTable()
+bool DatabaseManager::migrateEmailsTable() const
 {
+    qCDebug(logDB) << "Migrating emails table...";
+
     QSqlQuery pragma(m_db);
     if (!pragma.exec(QStringLiteral("PRAGMA table_info(emails)"))) {
-        qCWarning(logFileSystem) << "Failed to inspect emails table: " << pragma.lastError().text();
+        qCCritical(logDB) << "Failed to inspect emails table: " << pragma.lastError().text();
         return false;
     }
 
@@ -282,8 +354,9 @@ bool DatabaseManager::migrateEmailsTable()
 
     QSqlQuery alter(m_db);
     if (!alter.exec(QStringLiteral("ALTER TABLE emails ADD COLUMN snippet TEXT"))) {
-        qCWarning(logFileSystem) << "Failed to add emails column snippet: " << alter.lastError().text();
+        qCCritical(logDB) << "Failed to add emails column snippet: " << alter.lastError().text();
         return false;
     }
+    qCDebug(logDB) << "Emails table migrated";
     return true;
 }

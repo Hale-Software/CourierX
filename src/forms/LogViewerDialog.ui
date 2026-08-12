@@ -62,12 +62,27 @@
          </item>
          <item>
           <property name="text">
-           <string>UI</string>
+           <string>Database</string>
           </property>
          </item>
          <item>
           <property name="text">
            <string>Network</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Google</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>iCloud</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>UI</string>
           </property>
          </item>
          <item>
@@ -93,16 +108,6 @@
          <item>
           <property name="text">
            <string>CardDAV</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>Google</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>iCloud</string>
           </property>
          </item>
         </widget>

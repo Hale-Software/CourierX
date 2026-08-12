@@ -4,7 +4,7 @@
 #include <QRegularExpression>
 
 #include "MailListItemDelegate.h"
-#include <libcourierx/models/mail-list-model.h>
+#include <libcourierx/models/email-list-model.h>
 
 
 namespace {
@@ -19,11 +19,11 @@ void MailListItemDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
     painter->setRenderHint(QPainter::Antialiasing);
 
     const bool selected = option.state & QStyle::State_Selected;
-    const bool seen = index.data(MailListModel::SeenRole).toBool();
-    const QString sender = extractDisplayName(index.data(MailListModel::FromRole).toString());
-    const QString subject = index.data(MailListModel::SubjectRole).toString();
-    const QString snippet = index.data(MailListModel::SnippetRole).toString();
-    const QDateTime date = index.data(MailListModel::DateRole).toDateTime();
+    const bool seen = index.data(EmailListModel::EmailRoles::IsReadRole).toBool();
+    const QString sender = extractDisplayName(index.data(EmailListModel::EmailRoles::SenderRole).toString());
+    const QString subject = index.data(EmailListModel::EmailRoles::SubjectRole).toString();
+    const QString snippet = index.data(EmailListModel::EmailRoles::SnippetRole).toString();
+    const QDateTime date = index.data(EmailListModel::EmailRoles::DateRole).toDateTime();
 
     painter->fillRect(option.rect, selected ? option.palette.highlight()
                        : (index.row() % 2 == 0 ? option.palette.base() : option.palette.alternateBase()));
