@@ -12,7 +12,7 @@
 #include <libcourierx/clients/imap-client.h>
 
 #include "MainWindow.h"
-#include "SplashScreen.h"
+#include "SplashScreenWidget.h"
 #include <config.h>
 
 
@@ -44,17 +44,20 @@ int main(int argc, char *argv[])
         //    return 0;
         //}
 
-        auto *splash = new SplashScreen();
+        auto *splash = new SplashScreenWidget(COURIERX_PRODUCT_NAME, COURIERX_VERSION_STRING);
+        QObject::connect(splash, &SplashScreenWidget::quitRequested, []() { QApplication::quit(); });
         splash->show();
         app.processEvents();
 
         DatabaseManager dbManager;
+        splash->setStatusMessage("Initializing database...");
         if (!dbManager.initializeCache()) {
             splash->close();
             QMessageBox::critical(nullptr, "Database Error", "Failed to initialize local cache.");
             return -1;
         }
 
+        splash->setStatusMessage("Loading accounts...");
         ImapClient imapClient(&dbManager);
         QApplication::setQuitOnLastWindowClosed(false);
 

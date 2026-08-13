@@ -33,8 +33,11 @@ set(COURIERX_COMPANY_NAME "Hale Software")
 set(COURIERX_PRODUCT_NAME "CourierX")
 set(COURIERX_WEBSITE "https://github.com/Hale-Software/CourierX")
 set(COURIERX_COMMENTS "A cross-platform email client for desktop.")
-set(COURIERX_LEGAL_COPYRIGHT "(C) Hale Software")
+set(COURIERX_LEGAL_COPYRIGHT "(c) Hale Software")
 set(COURIERX_CMAKE_VERSION 3.0.0)
+
+string(TIMESTAMP CURRENT_YEAR "%Y")
+set(COURIERX_COMPILE_YEAR_STRING ${CURRENT_YEAR})
 
 # Set variables from environment
 set(GOOGLE_CLIENT_ID "$ENV{GOOGLE_CLIENT_ID}" CACHE STRING "Google OAuth Client ID")

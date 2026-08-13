@@ -24,6 +24,7 @@
 
 #include "MessageView.h"
 #include "MailListItemDelegate.h"
+#include "MailFolderModel.h"
 #include "MainToolBar.h"
 #include "StatusBar.h"
 #include "LoginDialog.h"
@@ -68,16 +69,17 @@ protected:
     void closeEvent(QCloseEvent *event) override;
 
 public slots:
+    void quitRequested();
     void refreshEmailList();
     void systemTrayClicked();
     void systemTrayOpenApplicationRequested();
-    void systemTrayQuitApplicationRequested();
 
 private slots:
     void showLogViewer();
     void onAddAccount();
     void onImapConnected();
     void onLoginSucceeded();
+    void tempPrivateSlot();
     void onLoginFailed(const QString &reason);
     void onMessageSelected(const QModelIndex &index);
     void onMessageBodyReady(quint32 uid, const QString &plainTextBody, const QString &htmlBody, const QList<MimePart> &attachments);
@@ -94,6 +96,8 @@ private slots:
     void onSilentRefreshFailed(const QString &reason);
     void onAccountSaveFailed(const QString &reason);
     void onNewMailArrived(int count);
+    void onFolderListReady(const QStringList &folders);
+    void onFolderTreeClicked(const QModelIndex &index);
 
 private:
     void startOptionalSync();
@@ -106,6 +110,7 @@ private:
     SystemTrayWidget *m_systemTrayWidget = nullptr;
     MainToolBar *m_mainToolBar = nullptr;
     StatusBar *m_statusBar = nullptr;
+    MailFolderModel *m_mailFolderModel = nullptr;
     ImapClient *m_imapClient = nullptr;
     SmtpClient *m_smtpClient = nullptr;
     CalDavClient *m_calDavClient = nullptr;
@@ -124,6 +129,7 @@ private:
 
     QPointer<LogViewerDialog> m_logViewerDialog;
 
+    bool m_isQuitting = false;
     bool m_plainTextRenderer = true;
     quint32 m_selectedUid = 0;
     struct CachedBody { QString plain; QString html; QList<MimePart> attachments; };

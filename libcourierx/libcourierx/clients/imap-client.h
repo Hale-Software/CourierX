@@ -5,6 +5,7 @@
 #include <QVector>
 #include <QByteArray>
 #include <QMap>
+#include <QTimer>
 
 #include <functional>
 
@@ -48,6 +49,7 @@ public:
 
     /**
      *
+     * @param accountId
      * @param folder
      * @param maxCount
      */
@@ -58,6 +60,12 @@ public:
      * @param uid
      */
     void fetchMessageBody(quint32 uid);
+
+    /**
+     *
+     * @param accountId
+     */
+    void fetchFolderList(int accountId);
 
     /**
      *
@@ -77,48 +85,15 @@ public:
     void disconnectFromHost();
 
 signals:
-    /**
-     *
-     */
     void connected();
-
-    /**
-     *
-     */
     void loginSucceeded();
-
-    /**
-     *
-     * @param reason
-     */
     void loginFailed(const QString &reason);
-
-    /**
-     *
-     * @param messages
-     */
     void messageListReady(const QVector<EmailMessage> &messages);
-
-    /**
-     *
-     * @param uid
-     * @param plainTextBody
-     * @param htmlBody
-     * @param attachments
-     */
     void messageBodyReady(quint32 uid, const QString &plainTextBody, const QString &htmlBody, const QList<MimePart> &attachments);
-
-    /**
-     *
-     * @param message
-     */
+    void folderListReady(const QStringList &folders);
     void errorOccurred(const QString &message);
-
-    /**
-     *
-     * @param totalEmails
-     */
     void newMailArrived(int totalEmails);
+    void newMailFetchFinished();
 
 private slots:
     /**
@@ -145,7 +120,37 @@ private slots:
 
 private:
     /**
+     *  @brief Connection Watchdog Time
+     */
+    static constexpr int kConnectTimeoutMs = 15000;
+
+    /**
+     *  @brief Command Watchdog Time
+     */
+    static constexpr int kCommandTimeoutMs = 30000;
+
+    /**
+     *  @brief Idle Refresh Interval
      *
+     *  RFC 2177 does not mandate a server side IDLE timeout
+     *  but servers commonly drop connections idle for ~30 minutes.
+     *  re-issue IDLE a little before that so long lived sessions
+     *  do not silently die.
+     */
+    static constexpr int kIdleRefreshIntervalMs = 29 * 60 * 1000;
+
+    /**
+     *  @brief
+     *
+     *  Guards against a server (malicious or just broken) announcing
+     *  a literal length, or sending an unterminated line, large enough
+     *  to exhaust memory before we ever get to parse it.
+     */
+    static constexpr qint64 kMaxLiteralBytes = 32LL * 1024 * 1024;
+    static constexpr qint64 kMaxLineBytes = 1LL * 1024 * 1024;
+
+    /**
+     * @brief IMAP Client States
      */
     enum class State
     {
@@ -159,7 +164,8 @@ private:
         FetchingBody,
         SelectingForNewMail,
         FetchingNewMail,
-        Idling
+        Idling,
+        FetchingFolders
     };
 
     /**
@@ -213,6 +219,12 @@ private:
 
     /**
      *
+     * @param line
+     */
+    void parseListLine(const QByteArray &line);
+
+    /**
+     *
      * @param ok
      * @param statusLine
      */
@@ -228,6 +240,75 @@ private:
      *
      */
     void maybeResumeIdle();
+
+    /**
+     * @brief Starts (or restarts) the command watchdog.
+     *
+     * @param timeoutMs
+     */
+    void armWatchdog(int timeoutMs);
+
+    /**
+     * @brief Stops the command watchdog.
+     */
+    void disarmWatchdog();
+
+    /**
+     * @brief Watchdog fired.
+     *
+     * The server did not respond in time. Tears down the
+     * connection and reports it, rather than leaving the
+     * client wedged.
+     */
+    void onWatchdogTimeout();
+
+    /**
+     * @brief Periodic IDLE Renewal
+     *
+     * Periodic IDLE renewal so long lived IDLE sessions survive
+     * server-side idle timeouts.
+     */
+    void onIdleRefreshTimer();
+
+    /**
+     * @brief
+     *
+     * Single recovery path for "this connection is no longer usable"
+     * timeouts, fatal TLS errors, and socket errors all funnel here
+     * so state, buffers, and timers are reset consistently instead of
+     * each error path doing its own partial cleanup.
+     *
+     * @param reason
+     */
+    void resetConnection(const QString &reason);
+
+    /**
+     * @brief
+     *
+     * Wraps a value as an IMAP quoted string, escaping backslash and
+     * double-quote per RFC 3501. Used for anything (folder names,
+     * credentials) that gets interpolated into a command line, so a
+     * value containing a space, quote, or backslash can not corrupt
+     * the commands framing.
+     *
+     * @param value
+     * @return
+     */
+    static QString imapQuoteString(const QString &value);
+
+    /**
+     * @brief
+     *
+     * A quoted string can not represent a raw CR or LF (RFC 3501
+     * does not allow bare CRLF inside one), and letting one through
+     * would let a crafted folder name or password terminate our command
+     * early and inject a second one. Reject rather than trying to work
+     * around it.
+     *
+     * @param value
+     * @return
+     */
+    static bool hasImapControlChars(const QString &value);
 
 
     QSslSocket m_socket;
@@ -256,6 +337,7 @@ private:
     QByteArray m_buffer;
     QByteArray m_pendingLineText;
     QByteArray m_pendingLiteralPayload;
+    QStringList m_pendingFolders;
 
     QVector<int> m_pendingLiteralLengths;
     QVector<EmailMessage> m_pendingMessages;
@@ -263,5 +345,11 @@ private:
 
     quint32 m_pendingBodyUid = 0;
     std::function<void()> m_pendingIdleAction;
+
+    qint64 m_selectedExists = 0;
+    qint64 m_pendingLiteralTotalBytes = 0;
+
+    QTimer m_watchdogTimer;
+    QTimer m_idleRefreshTimer;
 
 };

@@ -6,6 +6,8 @@ target_sources(
     styles/LogFilterProxyModel.h
     styles/LogTableModel.cpp
     styles/LogTableModel.h
+    styles/MailFolderModel.cpp
+    styles/MailFolderModel.h
     styles/MailListItemDelegate.cpp
     styles/MailListItemDelegate.h
 )

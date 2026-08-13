@@ -18,6 +18,7 @@
 #include <QFileDialog>
 #include <QFile>
 #include <QFileInfo>
+#include <QTimer>
 #include <QDebug>
 
 #include <qglobal.h>
@@ -83,6 +84,12 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     ui->emailFolderTreeView->setMaximumWidth(m_emailFolderPaneExpandedWidth);
     connect(ui->emailFolderViewToggleButton, &QPushButton::clicked, this, &MainWindow::onEmailFolderPaneToggleClicked);
 
+    m_mailFolderModel = new MailFolderModel(this);
+    ui->emailFolderTreeView->setModel(m_mailFolderModel);
+    ui->emailFolderTreeView->setHeaderHidden(true);
+    connect(ui->emailFolderTreeView, &QAbstractItemView::clicked, this, &MainWindow::onFolderTreeClicked);
+    connect(m_imapClient, &ImapClient::folderListReady, this, &MainWindow::onFolderListReady);
+
     m_messageView = new MessageView(this);
     m_messageViewIndex = ui->emailStackedWidget->addWidget(m_messageView);
 
@@ -92,6 +99,11 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     connect(m_imapClient, &ImapClient::messageBodyReady, this, &MainWindow::onMessageBodyReady);
     connect(m_imapClient, &ImapClient::errorOccurred, this, &MainWindow::onImapError);
     connect(m_imapClient, &ImapClient::newMailArrived, this, &MainWindow::onNewMailArrived);
+    connect(m_imapClient, &ImapClient::newMailFetchFinished, this, [this]() {
+        //m_imapClient->fetchFolderList(m_account.id);
+        //m_imapClient->fetchMessageList(m_account.id, QStringLiteral("INBOX"), 50);
+        m_imapClient->enterIdleState(m_account.id, QStringLiteral("INBOX"));
+    });
 
     connect(m_calDavClient, &CalDavClient::eventsReady, this, &MainWindow::onCalendarEventsReady);
     connect(m_calDavClient, &CalDavClient::errorOccurred, this, &MainWindow::onCalendarError);
@@ -107,7 +119,7 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     m_systemTrayWidget = new SystemTrayWidget(this);
     connect(m_systemTrayWidget, &SystemTrayWidget::clicked, this, &MainWindow::systemTrayClicked);
     connect(m_systemTrayWidget, &SystemTrayWidget::openApplicationRequested, this, &MainWindow::systemTrayOpenApplicationRequested);
-    connect(m_systemTrayWidget, &SystemTrayWidget::quitApplicationRequested, this, &MainWindow::systemTrayQuitApplicationRequested);
+    connect(m_systemTrayWidget, &SystemTrayWidget::quitApplicationRequested, this, &MainWindow::quitRequested);
     m_systemTrayWidget->setVisibility(true);
 
     qCDebug(logCore) << "Checking for a saved account...";
@@ -132,7 +144,20 @@ void MainWindow::closeEvent(QCloseEvent *event)
     }
 }
 
-void MainWindow::refreshEmailList() {}
+void MainWindow::quitRequested()
+{
+    if (m_isQuitting)
+        return;
+
+    m_isQuitting = true;
+    qCDebug(logCore) << "Quit requested; closing application...";
+    emit quitApplication();
+}
+
+void MainWindow::refreshEmailList()
+{
+    m_emailListModel->loadFolder(m_account.id, QStringLiteral("INBOX"));
+}
 
 void MainWindow::systemTrayClicked() {}
 
@@ -147,11 +172,6 @@ void MainWindow::systemTrayOpenApplicationRequested()
         this->activateWindow();
         this->raise();
     }
-}
-
-void MainWindow::systemTrayQuitApplicationRequested()
-{
-    emit quitApplication();
 }
 
 void MainWindow::showLogViewer()
@@ -196,11 +216,20 @@ void MainWindow::onLoginSucceeded()
         m_account.id = m_databaseManager->findAccountId(m_account.emailAddress);
 
     m_emailListModel->loadFolder(m_account.id, QStringLiteral("INBOX"));
-    m_imapClient->fetchNewMail(m_account.id, QStringLiteral("INBOX"));
-    m_imapClient->enterIdleState(m_account.id, QStringLiteral("INBOX"));
-    m_imapClient->fetchMessageList(m_account.id, QStringLiteral("INBOX"), 50);
-    startOptionalSync();
+    //m_imapClient->fetchNewMail(m_account.id, QStringLiteral("INBOX"));
+    //m_imapClient->fetchFolderList(m_account.id);
+    //m_imapClient->fetchMessageList(m_account.id, QStringLiteral("INBOX"), 50);
+    //m_imapClient->enterIdleState(m_account.id, QStringLiteral("INBOX"));
+    //startOptionalSync();
 
+    //if (!m_runInBackground)
+    //    this->showMaximized();
+    //emit readyToShow();
+    //QTimer::singleShot(10000, this, &MainWindow::tempPrivateSlot);
+}
+
+void MainWindow::tempPrivateSlot()
+{
     if (!m_runInBackground)
         this->showMaximized();
     emit readyToShow();
@@ -367,6 +396,20 @@ void MainWindow::onNewMailArrived(int count)
     note.title = tr("New Mail");
     note.message = tr("%n new message(s) for %1", "", count).arg(m_account.emailAddress);
     m_systemTrayWidget->showNotification(note);
+}
+
+void MainWindow::onFolderListReady(const QStringList &folders)
+{
+    m_mailFolderModel->setAccount(m_account.emailAddress, folders);
+    ui->emailFolderTreeView->expandAll();
+}
+
+void MainWindow::onFolderTreeClicked(const QModelIndex &index)
+{
+    const QString folder = index.data(Qt::UserRole + 1).toString();
+    if (folder.isEmpty())
+        return;
+    m_imapClient->fetchMessageList(m_account.id, folder, 50);
 }
 
 void MainWindow::startOptionalSync()

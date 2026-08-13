@@ -14,6 +14,13 @@
         <file>icons/archive-cyan.png</file>
         <file>icons/archive-grey.png</file>
         <file>icons/archive-white.png</file>
+        <file>icons/block-user-black.png</file>
+        <file>icons/block-user-cyan.png</file>
+        <file>icons/block-user-green.png</file>
+        <file>icons/block-user-grey.png</file>
+        <file>icons/block-user-orange.png</file>
+        <file>icons/block-user-red.png</file>
+        <file>icons/block-user-white.png</file>
         <file>icons/calendar-black.png</file>
         <file>icons/calendar-cyan.png</file>
         <file>icons/calendar-white.png</file>
@@ -28,6 +35,13 @@
         <file>icons/chat-orange.png</file>
         <file>icons/chat-red.png</file>
         <file>icons/chat-white.png</file>
+        <file>icons/close-black.png</file>
+        <file>icons/close-cyan.png</file>
+        <file>icons/close-green.png</file>
+        <file>icons/close-grey.png</file>
+        <file>icons/close-orange.png</file>
+        <file>icons/close-red.png</file>
+        <file>icons/close-white.png</file>
         <file>icons/contact-book-black.png</file>
         <file>icons/contact-book-cyan.png</file>
         <file>icons/contact-book-grey.png</file>
@@ -36,8 +50,6 @@
         <file>icons/contact-cyan.png</file>
         <file>icons/contact-grey.png</file>
         <file>icons/contact-white.png</file>
-        <file>icons/courierx-icon.png</file>
-        <file>icons/courierx-icon-white.png</file>
         <file>icons/create-email-black.png</file>
         <file>icons/create-email-cyan.png</file>
         <file>icons/create-email-grey.png</file>
@@ -45,9 +57,29 @@
         <file>icons/down-arrow-short-black.png</file>
         <file>icons/down-arrow-short-cyan.png</file>
         <file>icons/down-arrow-short-white.png</file>
+        <file>icons/email-checked-black.png</file>
+        <file>icons/email-checked-cyan.png</file>
+        <file>icons/email-checked-green.png</file>
+        <file>icons/email-checked-grey.png</file>
+        <file>icons/email-checked-orange.png</file>
+        <file>icons/email-checked-red.png</file>
+        <file>icons/email-checked-white.png</file>
         <file>icons/email-read-black.png</file>
         <file>icons/email-read-cyan.png</file>
         <file>icons/email-read-white.png</file>
+        <file>icons/email-send-black.png</file>
+        <file>icons/email-send-cyan.png</file>
+        <file>icons/email-send-grey.png</file>
+        <file>icons/email-send-orange.png</file>
+        <file>icons/email-send-red.png</file>
+        <file>icons/email-send-white.png</file>
+        <file>icons/email-shield-black.png</file>
+        <file>icons/email-shield-cyan.png</file>
+        <file>icons/email-shield-green.png</file>
+        <file>icons/email-shield-grey.png</file>
+        <file>icons/email-shield-orange.png</file>
+        <file>icons/email-shield-red.png</file>
+        <file>icons/email-shield-white.png</file>
         <file>icons/envelope-black.png</file>
         <file>icons/envelope-cyan.png</file>
         <file>icons/envelope-green.png</file>
@@ -87,8 +119,7 @@
         <file>icons/icloud.png</file>
         <file>icons/icon.ico</file>
         <file>icons/icon.png</file>
-        <file>icons/icon-prototype.png</file>
-        <file>icons/icon_16x16.png</file>
+        <file>icons/icon_128x128.png</file>
         <file>icons/internet-black.png</file>
         <file>icons/internet-cyan.png</file>
         <file>icons/internet-green.png</file>
@@ -117,6 +148,12 @@
         <file>icons/microsoft-365.png</file>
         <file>icons/microsoft-outlook.png</file>
         <file>icons/microsoft-outlook-classic.png</file>
+        <file>icons/minus-black.png</file>
+        <file>icons/minus-cyan.png</file>
+        <file>icons/minus-green.png</file>
+        <file>icons/minus-grey.png</file>
+        <file>icons/minus-red.png</file>
+        <file>icons/minus-white.png</file>
         <file>icons/more-black.png</file>
         <file>icons/more-cyan.png</file>
         <file>icons/more-grey.png</file>
@@ -202,16 +239,10 @@
         <file>icons/task-cyan.png</file>
         <file>icons/task-grey.png</file>
         <file>icons/task-white.png</file>
-        <file>icons/test-black.png</file>
-        <file>icons/test-cyan.png</file>
-        <file>icons/test-white.png</file>
         <file>icons/troubleshooting-black.png</file>
         <file>icons/troubleshooting-cyan.png</file>
         <file>icons/troubleshooting-grey.png</file>
         <file>icons/troubleshooting-white.png</file>
-        <file>icons/test-checked-black.png</file>
-        <file>icons/test-checked-cyan.png</file>
-        <file>icons/test-checked-white.png</file>
         <file>icons/up-arrow-short-black.png</file>
         <file>icons/up-arrow-short-cyan.png</file>
         <file>icons/up-arrow-short-white.png</file>
