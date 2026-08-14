@@ -22,7 +22,10 @@ public:
         SubjectRole,
         SnippetRole,
         DateRole,
-        IsReadRole
+        IsReadRole,
+        IsFlaggedRole,
+        IsHeaderRole,
+        HeaderLabelRole
     };
 
     explicit EmailListModel(DatabaseManager *dbManager, QObject *parent = nullptr);
@@ -30,6 +33,7 @@ public:
     int rowCount(const QModelIndex &parent = QModelIndex()) const override;
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
     QHash<int, QByteArray> roleNames() const override;
+    Qt::ItemFlags flags(const QModelIndex &index) const override;
     void loadFolder(int accountId, const QString &folderName);
     quint32 uidAt(int row) const;
     EmailMessage messageAt(int row);
@@ -38,8 +42,17 @@ public slots:
     void refresh();
 
 private:
+    struct ListRow
+    {
+        bool isHeader = false;
+        QString headerLabel;
+        EmailRecord email;
+    };
+
+    static QString dayBucketLabel(const QDate &date);
+
     DatabaseManager *m_dbManager;
-    QList<EmailRecord> m_emails;
+    QList<ListRow> m_rows;
     int m_currentAccountId;
     QString m_currentFolder;
 

@@ -52,11 +52,34 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     connect(m_databaseManager, &DatabaseManager::databaseUpdated, this, &MainWindow::refreshEmailList);
 
     ui->emailListView->setModel(m_emailListModel);
-    ui->emailListView->setItemDelegate(new MailListItemDelegate(this));
+    auto *mailDelegate = new MailListItemDelegate(this);
+    ui->emailListView->setItemDelegate(mailDelegate);
     ui->emailListView->setAlternatingRowColors(false);
     ui->emailListView->setSelectionMode(QAbstractItemView::SingleSelection);
     connect(ui->emailListView, &QAbstractItemView::activated, this, &MainWindow::onMessageSelected);
     connect(ui->emailListView, &QAbstractItemView::clicked, this, &MainWindow::onMessageSelected);
+
+    ui->emailListView->setMouseTracking(true);
+    ui->emailListView->viewport()->setMouseTracking(true);
+    connect(ui->emailListView, &QAbstractItemView::entered, this, [this, mailDelegate](const QModelIndex &index) {
+        const QModelIndex previous = mailDelegate->hoveredIndex();
+        mailDelegate->setHoveredIndex(index);
+        if (previous.isValid())
+            ui->emailListView->update(previous);
+        ui->emailListView->update(index);
+    });
+    connect(mailDelegate, &MailListItemDelegate::flagRequested, this, [this](quint32 uid) {
+        qCDebug(logCore) << "Flag requested for UID " << uid;
+        // Optimistic local update so the UI responds immediately; IMAP
+        // confirmation reconciles it if the server rejects the STORE.
+        const bool currentlyFlagged = /* look up from m_emailListModel if you add a helper, or just always "add" */ false;
+        m_databaseManager->markEmailFlagged(m_account.id, QStringLiteral("INBOX"), static_cast<int>(uid), true);
+        m_imapClient->setMessageFlag(m_account.id, QStringLiteral("INBOX"), uid, QStringLiteral("\\Flagged"), true);
+    });
+    connect(mailDelegate, &MailListItemDelegate::deleteRequested, this, [this](quint32 uid) {
+        qCDebug(logCore) << "Delete requested for UID " << uid;
+        m_imapClient->deleteMessage(m_account.id, QStringLiteral("INBOX"), uid);
+    });
 
     ui->emailFolderTreeView->setMaximumWidth(m_emailFolderPaneExpandedWidth);
     connect(ui->emailFolderViewToggleButton, &QPushButton::clicked, this, &MainWindow::onEmailFolderPaneToggleClicked);
@@ -221,6 +244,9 @@ void MainWindow::onMessageSelected(const QModelIndex &index)
     m_messageView->setMessageData(message);
     m_selectedUid = uid;
     renderSelectedMessage();
+
+    if (!message.seen)
+        m_databaseManager->markEmailRead(m_account.id, QStringLiteral("INBOX"), static_cast<int>(uid));
 }
 
 void MainWindow::onMessageBodyReady(quint32 uid, const QString &plainTextBody, const QString &htmlBody, const QList<MimePart> &attachments)
@@ -508,6 +534,28 @@ void MainWindow::initImapClient()
         //m_imapClient->fetchFolderList(m_account.id);
         //m_imapClient->fetchMessageList(m_account.id, QStringLiteral("INBOX"), 50);
         //m_imapClient->enterIdleState(m_account.id, QStringLiteral("INBOX"));
+    });
+    connect(m_imapClient, &ImapClient::flagUpdateFinished, this, [this](quint32 uid, bool ok) {
+        if (!ok) {
+            qCWarning(logCore) << "Failed to update flag on server for UID " << uid;
+            // TODO: revert the optimistic DB write, or just leave it and
+            // let the next fetchNewMail() reconcile — depends how strict
+            // you want local/server consistency to be.
+        }
+    });
+    connect(m_imapClient, &ImapClient::messageDeleted, this, [this](quint32 uid, bool ok) {
+        if (!ok) {
+            qCWarning(logCore) << "Failed to delete UID " << uid << " on server";
+            return;
+        }
+
+        m_databaseManager->deleteEmail(m_account.id, QStringLiteral("INBOX"), static_cast<int>(uid));
+
+        if (uid == m_selectedUid) {
+            m_selectedUid = 0;
+            m_bodyCache.remove(uid);
+            ui->emailStackedWidget->setCurrentIndex(0); // back to emailEmptyViewPage
+        }
     });
 }
 

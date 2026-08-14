@@ -40,6 +40,9 @@ public:
     int getLastUid(int accountId, const QString &folderName) const;
     bool insertEmail(const EmailRecord &email);
     int insertEmails(const QList<EmailRecord> &emails);
+    bool markEmailRead(int accountId, const QString &folderName, int imapUid, bool isRead = true);
+    bool markEmailFlagged(int accountId, const QString &folderName, int imapUid, bool isFlagged = true);   // NEW
+    bool deleteEmail(int accountId, const QString &folderName, int imapUid);
     bool saveAccountMetadata(const Account &account) const;
     bool loadAccountMetadata(Account &outAccount) const;
     int findAccountId(const QString &emailAddress) const;

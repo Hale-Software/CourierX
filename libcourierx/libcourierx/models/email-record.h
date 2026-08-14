@@ -13,4 +13,5 @@ struct EmailRecord {
     QString snippet;
     QDateTime dateReceived;
     bool isRead = false;
+    bool isFlagged = false;
 };

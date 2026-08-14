@@ -74,8 +74,8 @@ bool DatabaseManager::insertEmail(const EmailRecord &email)
 
     QSqlQuery query(m_db);
     query.prepare(R"(
-        INSERT OR IGNORE INTO emails (account_id, folder_name, imap_uid, sender, subject, snippet, date_received, is_read)
-        VALUES (:accId, :folder, :uid, :sender, :subject, :snippet, :date, :isRead)
+        INSERT OR IGNORE INTO emails (account_id, folder_name, imap_uid, sender, subject, snippet, date_received, is_read, is_flagged)
+        VALUES (:accId, :folder, :uid, :sender, :subject, :snippet, :date, :isRead, :isFlagged)
     )");
 
     query.bindValue(":accId", email.accountId);
@@ -86,6 +86,7 @@ bool DatabaseManager::insertEmail(const EmailRecord &email)
     query.bindValue(":snippet", email.snippet);
     query.bindValue(":date", email.dateReceived.toString(Qt::ISODate));
     query.bindValue(":isRead", email.isRead);
+    query.bindValue(":isFlagged", false);
 
     if (!query.exec()) {
         qCCritical(logDB) << "Failed to insert email into database: " << query.lastError().text();
@@ -111,8 +112,8 @@ int DatabaseManager::insertEmails(const QList<EmailRecord> &emails)
 
     for (const auto &email : emails) {
         query.prepare(R"(
-            INSERT OR IGNORE INTO emails (account_id, folder_name, imap_uid, sender, subject, snippet, date_received, is_read)
-            VALUES (:accId, :folder, :uid, :sender, :subject, :snippet, :date, :isRead)
+            INSERT OR IGNORE INTO emails (account_id, folder_name, imap_uid, sender, subject, snippet, date_received, is_read, is_flagged)
+            VALUES (:accId, :folder, :uid, :sender, :subject, :snippet, :date, :isRead, :isFlagged)
         )");
 
         query.bindValue(":accId", email.accountId);
@@ -123,6 +124,7 @@ int DatabaseManager::insertEmails(const QList<EmailRecord> &emails)
         query.bindValue(":snippet", email.snippet);
         query.bindValue(":date", email.dateReceived.toString(Qt::ISODate));
         query.bindValue(":isRead", email.isRead);
+        query.bindValue(":isFlagged", false);
 
         if (!query.exec()) {
             qCWarning(logDB) << "Failed to insert email into database: " << query.lastError().text();
@@ -134,6 +136,85 @@ int DatabaseManager::insertEmails(const QList<EmailRecord> &emails)
 
     emit databaseUpdated();
     return numInserted;
+}
+
+bool DatabaseManager::markEmailRead(const int accountId, const QString &folderName, const int imapUid, const bool isRead)
+{
+    qCDebug(logDB) << "Marking email UID " << imapUid << " in folder " << folderName << " as " << (isRead ? "read" : "unread") << "...";
+
+    QSqlQuery query(m_db);
+    query.prepare(R"(
+        UPDATE emails
+        SET is_read = :isRead
+        WHERE account_id = :accId AND folder_name = :folder AND imap_uid = :uid
+    )");
+    query.bindValue(":isRead", isRead);
+    query.bindValue(":accId", accountId);
+    query.bindValue(":folder", folderName);
+    query.bindValue(":uid", imapUid);
+
+    if (!query.exec()) {
+        qCCritical(logDB) << "Failed to mark email read: " << query.lastError().text();
+        return false;
+    }
+
+    if (query.numRowsAffected() > 0) {
+        emit databaseUpdated();
+        return true;
+    }
+    return false;
+}
+
+bool DatabaseManager::markEmailFlagged(const int accountId, const QString &folderName, const int imapUid, const bool isFlagged)
+{
+    qCDebug(logDB) << "Marking email UID " << imapUid << " in folder " << folderName << " as " << (isFlagged ? "flagged" : "unflagged") << "...";
+
+    QSqlQuery query(m_db);
+    query.prepare(R"(
+        UPDATE emails
+        SET is_flagged = :isFlagged
+        WHERE account_id = :accId AND folder_name = :folder AND imap_uid = :uid
+    )");
+    query.bindValue(":isFlagged", isFlagged);
+    query.bindValue(":accId", accountId);
+    query.bindValue(":folder", folderName);
+    query.bindValue(":uid", imapUid);
+
+    if (!query.exec()) {
+        qCCritical(logDB) << "Failed to mark email flagged: " << query.lastError().text();
+        return false;
+    }
+
+    if (query.numRowsAffected() > 0) {
+        emit databaseUpdated();
+        return true;
+    }
+    return false;
+}
+
+bool DatabaseManager::deleteEmail(const int accountId, const QString &folderName, const int imapUid)
+{
+    qCDebug(logDB) << "Deleting email UID " << imapUid << " from local cache...";
+
+    QSqlQuery query(m_db);
+    query.prepare(R"(
+        DELETE FROM emails
+        WHERE account_id = :accId AND folder_name = :folder AND imap_uid = :uid
+    )");
+    query.bindValue(":accId", accountId);
+    query.bindValue(":folder", folderName);
+    query.bindValue(":uid", imapUid);
+
+    if (!query.exec()) {
+        qCCritical(logDB) << "Failed to delete email: " << query.lastError().text();
+        return false;
+    }
+
+    if (query.numRowsAffected() > 0) {
+        emit databaseUpdated();
+        return true;
+    }
+    return false;
 }
 
 bool DatabaseManager::saveAccountMetadata(const Account &account) const
@@ -349,14 +430,23 @@ bool DatabaseManager::migrateEmailsTable() const
     while (pragma.next())
         existingColumns.insert(pragma.value(1).toString());
 
-    if (existingColumns.contains(QStringLiteral("snippet")))
-        return true;
-
-    QSqlQuery alter(m_db);
-    if (!alter.exec(QStringLiteral("ALTER TABLE emails ADD COLUMN snippet TEXT"))) {
-        qCCritical(logDB) << "Failed to add emails column snippet: " << alter.lastError().text();
-        return false;
+    if (!existingColumns.contains(QStringLiteral("snippet"))) {
+        QSqlQuery alter(m_db);
+        if (!alter.exec(QStringLiteral("ALTER TABLE emails ADD COLUMN snippet TEXT"))) {
+            qCCritical(logDB) << "Failed to add emails column snippet: " << alter.lastError().text();
+            return false;
+        }
     }
+
+    // NEW
+    if (!existingColumns.contains(QStringLiteral("is_flagged"))) {
+        QSqlQuery alter(m_db);
+        if (!alter.exec(QStringLiteral("ALTER TABLE emails ADD COLUMN is_flagged BOOLEAN DEFAULT 0"))) {
+            qCCritical(logDB) << "Failed to add emails column is_flagged: " << alter.lastError().text();
+            return false;
+        }
+    }
+
     qCDebug(logDB) << "Emails table migrated";
     return true;
 }

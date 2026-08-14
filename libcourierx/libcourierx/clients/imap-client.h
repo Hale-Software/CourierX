@@ -84,6 +84,9 @@ public:
      */
     void disconnectFromHost();
 
+    void setMessageFlag(int accountId, const QString &folderName, quint32 uid, const QString &flag, bool add);   // NEW
+    void deleteMessage(int accountId, const QString &folderName, quint32 uid);
+
 signals:
     void connected();
     void loginSucceeded();
@@ -95,6 +98,8 @@ signals:
     void newMailArrived(int totalEmails);
     void newMailFetchFinished();
     void fetchProgress(int current, int total);
+    void flagUpdateFinished(quint32 uid, bool ok);         // NEW
+    void messageDeleted(quint32 uid, bool ok);
 
     /**
      * @brief Fired whenever the internal state machine transitions.
@@ -184,7 +189,11 @@ private:
         SelectingForNewMail,
         FetchingNewMail,
         Idling,
-        FetchingFolders
+        FetchingFolders,
+        SettingFlags,
+        SelectingForDelete,
+        Deleting,
+        Expunging
     };
 
     static QString stateToString(State state);
@@ -359,14 +368,19 @@ private:
     int m_idleAccountId = -1;
     int m_listAccountId = -1;
     int m_listFolder = -1;
+    int m_pendingFlagAccountId = -1;
+    int m_deleteStep = -1;
 
     bool m_isIdling = false;
     bool m_idleModeEnabled = false;
     bool m_idleRefreshPending = false;
+    bool m_flagSelectDone = false;
+    bool m_pendingFlagAdd = false;
 
     QString m_currentTag;
     QString m_newMailFolder;
     QString m_idleFolder;
+    QString m_pendingFlagFolder;
 
     QByteArray m_buffer;
     QByteArray m_pendingLineText;
@@ -379,6 +393,8 @@ private:
     QMap<quint32, EmailMessage> m_cache;
 
     quint32 m_pendingBodyUid = 0;
+    quint32 m_pendingFlagUid = 0;
+    quint32 m_pendingDeleteUid = 0;
     std::function<void()> m_pendingIdleAction;
 
     qint64 m_selectedExists = 0;

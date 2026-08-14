@@ -33,9 +33,7 @@ void MessageView::setMessageData(EmailMessage message)
     ui->subject->setText(message.subject);
     ui->senderEmail->setText(message.from);
     ui->receiverEmail->setText(message.to);
-    QString format = "M/d/yyyy h:mm AP";
-    QDateTime dateTime = QDateTime::fromString(message.date.toString(), format);
-    ui->timestamp->setText(dateTime.toString(format));
+    ui->timestamp->setText(message.date.toString(QStringLiteral("M/d/yyyy h:mm AP")));
 }
 
 void MessageView::setMessageBody(const QString &bodyHtml, const QString &bodyText)

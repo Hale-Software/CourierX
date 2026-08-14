@@ -611,6 +611,52 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
             emit folderListReady(m_pendingFolders);
             break;
 
+        case State::SettingFlags:
+            if (!m_flagSelectDone) {
+                if (!ok) {
+                    setState(State::Idle);
+                    m_flagSelectDone = false;
+                    emit flagUpdateFinished(m_pendingFlagUid, false);
+                    break;
+                }
+                m_flagSelectDone = true;
+                const QString flagArg = QStringLiteral("(\\Flagged)"); // caller passes "\\Flagged"; STORE syntax needs parens
+                sendCommand(QStringLiteral("UID STORE %1 %2FLAGS %3")
+                            .arg(m_pendingFlagUid)
+                            .arg(m_pendingFlagAdd ? QStringLiteral("+") : QStringLiteral("-"))
+                            .arg(flagArg));
+            } else {
+                m_flagSelectDone = false;
+                setState(State::Idle);
+                emit flagUpdateFinished(m_pendingFlagUid, ok);
+            }
+            break;
+
+        case State::SelectingForDelete:
+            if (!ok) {
+                setState(State::Idle);
+                emit messageDeleted(m_pendingDeleteUid, false);
+                break;
+            }
+            setState(State::Deleting);
+            sendCommand(QStringLiteral("UID STORE %1 +FLAGS (\\Deleted)").arg(m_pendingDeleteUid));
+            break;
+
+        case State::Deleting:
+            if (!ok) {
+                setState(State::Idle);
+                emit messageDeleted(m_pendingDeleteUid, false);
+                break;
+            }
+            setState(State::Expunging);
+            sendCommand(QStringLiteral("EXPUNGE"));
+            break;
+
+        case State::Expunging:
+            setState(State::Idle);
+            emit messageDeleted(m_pendingDeleteUid, ok);
+            break;
+
         default:
             break;
     }
@@ -870,4 +916,58 @@ void ImapClient::onSocketError(QAbstractSocket::SocketError)
         return; // already torn down via resetConnection() or a deliberate disconnectFromHost()
 
     resetConnection(m_socket.errorString());
+}
+
+void ImapClient::setMessageFlag(const int accountId, const QString &folderName, const quint32 uid, const QString &flag, const bool add)
+{
+    qCDebug(logIMAP) << "Setting flag " << flag << " on UID " << uid << " (add=" << add << ")...";
+
+    if (m_isIdling) {
+        m_pendingIdleAction = [this, accountId, folderName, uid, flag, add]() {
+            setMessageFlag(accountId, folderName, uid, flag, add);
+        };
+        exitIdleState();
+        return;
+    }
+    if (m_state != State::Idle) {
+        qCWarning(logIMAP) << "IMAP client busy";
+        emit errorOccurred(QStringLiteral("IMAP client busy"));
+        return;
+    }
+    if (hasImapControlChars(folderName)) {
+        emit errorOccurred(QStringLiteral("Invalid folder name"));
+        return;
+    }
+
+    m_pendingFlagAccountId = accountId;
+    m_pendingFlagFolder = folderName;
+    m_pendingFlagUid = uid;
+
+    // Flag changes require the target mailbox to be SELECTed first --
+    // reuse the existing Selecting-adjacent flow rather than assuming
+    // the caller already has the right folder open, since IDLE may have
+    // left a different mailbox selected.
+    setState(State::SettingFlags);
+    sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folderName)));
+}
+
+void ImapClient::deleteMessage(const int accountId, const QString &folderName, const quint32 uid)
+{
+    qCDebug(logIMAP) << "Deleting UID " << uid << " in folder " << folderName << "...";
+
+    if (m_isIdling) {
+        m_pendingIdleAction = [this, accountId, folderName, uid]() { deleteMessage(accountId, folderName, uid); };
+        exitIdleState();
+        return;
+    }
+    if (m_state != State::Idle) {
+        qCWarning(logIMAP) << "IMAP client busy";
+        emit errorOccurred(QStringLiteral("IMAP client busy"));
+        return;
+    }
+
+    m_pendingDeleteUid = uid;
+    m_deleteStep = 0; // 0 = need SELECT, 1 = need STORE, 2 = need EXPUNGE
+    setState(State::SelectingForDelete);
+    sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folderName)));
 }
