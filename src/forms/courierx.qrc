@@ -152,6 +152,10 @@
         <file>icons/mail-black.png</file>
         <file>icons/mail-cyan.png</file>
         <file>icons/mail-white.png</file>
+        <file>icons/maximize-black.png</file>
+        <file>icons/maximize-cyan.png</file>
+        <file>icons/maximize-grey.png</file>
+        <file>icons/maximize-white.png</file>
         <file>icons/microsoft-365.png</file>
         <file>icons/microsoft-outlook.png</file>
         <file>icons/microsoft-outlook-classic.png</file>
@@ -187,6 +191,10 @@
         <file>icons/plus-white.png</file>
         <file>icons/reading-view-black.png</file>
         <file>icons/reading-view-white.png</file>
+        <file>icons/redo-black.png</file>
+        <file>icons/redo-cyan.png</file>
+        <file>icons/redo-grey.png</file>
+        <file>icons/redo-white.png</file>
         <file>icons/refresh-black.png</file>
         <file>icons/refresh-cyan.png</file>
         <file>icons/refresh-folder-black.png</file>
@@ -217,6 +225,13 @@
         <file>icons/settings-black.png</file>
         <file>icons/settings-cyan.png</file>
         <file>icons/settings-white.png</file>
+        <file>icons/settings-filled-black.png</file>
+        <file>icons/settings-filled-cyan.png</file>
+        <file>icons/settings-filled-green.png</file>
+        <file>icons/settings-filled-grey.png</file>
+        <file>icons/settings-filled-orange.png</file>
+        <file>icons/settings-filled-red.png</file>
+        <file>icons/settings-filled-white.png</file>
         <file>icons/sidebar-black.png</file>
         <file>icons/sidebar-cyan.png</file>
         <file>icons/sidebar-green.png</file>
@@ -254,6 +269,14 @@
         <file>icons/troubleshooting-cyan.png</file>
         <file>icons/troubleshooting-grey.png</file>
         <file>icons/troubleshooting-white.png</file>
+        <file>icons/undo-black.png</file>
+        <file>icons/undo-cyan.png</file>
+        <file>icons/undo-grey.png</file>
+        <file>icons/undo-white.png</file>
+        <file>icons/unmaximize-black.png</file>
+        <file>icons/unmaximize-cyan.png</file>
+        <file>icons/unmaximize-grey.png</file>
+        <file>icons/unmaximize-white.png</file>
         <file>icons/up-arrow-short-black.png</file>
         <file>icons/up-arrow-short-cyan.png</file>
         <file>icons/up-arrow-short-white.png</file>
