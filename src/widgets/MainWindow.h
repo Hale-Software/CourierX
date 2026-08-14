@@ -22,6 +22,7 @@
 #include <libcourierx/io/database-manager.h>
 #include <libcourierx/io/account-manager.h>
 
+#include "TitleBar.h"
 #include "MessageView.h"
 #include "MailListItemDelegate.h"
 #include "MailFolderModel.h"
@@ -31,6 +32,7 @@
 #include "LoginDialog.h"
 #include "LogViewerDialog.h"
 #include "SystemTrayWidget.h"
+#include "SettingsDialog.h"
 
 
 class QListView;
@@ -57,6 +59,7 @@ class MainWindow : public QMainWindow
 
     friend class AddAccountDialog;
     friend class LogViewerDialog;
+    friend class SettingsDialog;
 
 public:
     explicit MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool runInSystemTray = false, QWidget *parent = nullptr);
@@ -104,6 +107,7 @@ private slots:
     void onFolderTreeClicked(const QModelIndex &index);
 
 private:
+    void initTitleBar();
     void initToolBar();
     void initStatusBar();
     void initImapClient();
@@ -114,6 +118,7 @@ private:
     bool m_runInBackground;
 
     Ui::MainWindow *ui;
+    TitleBar *m_titleBar = nullptr;
     SystemTrayWidget *m_systemTrayWidget = nullptr;
     MainToolBar *m_mainToolBar = nullptr;
     StatusBar *m_statusBar = nullptr;
@@ -136,6 +141,7 @@ private:
 
     QPointer<AddAccountDialog> m_addAccountDialog;
     QPointer<LogViewerDialog> m_logViewerDialog;
+    QPointer<SettingsDialog> m_settingsDialog;
 
     bool m_isQuitting = false;
     bool m_plainTextRenderer = true;

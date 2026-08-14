@@ -45,6 +45,7 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
 
     qCDebug(logCore) << "Starting main window...";
 
+    //initTitleBar();
     initToolBar();
     initStatusBar();
     initImapClient();
@@ -445,6 +446,62 @@ void MainWindow::onFolderTreeClicked(const QModelIndex &index)
     if (folder.isEmpty())
         return;
     m_imapClient->fetchMessageList(m_account.id, folder, 50);
+}
+
+void MainWindow::initTitleBar()
+{
+    setWindowFlags(Qt::FramelessWindowHint | Qt::WindowMinMaxButtonsHint);
+    m_titleBar = new TitleBar(this);
+    ui->verticalLayout_3->insertWidget(0, m_titleBar);
+
+    connect(m_titleBar, &TitleBar::refreshRequested, this, [this]() {
+
+    });
+
+    connect(m_titleBar, &TitleBar::undoRequested, this, [this]() {
+
+    });
+
+    connect(m_titleBar, &TitleBar::redoRequested, this, [this]() {
+
+    });
+
+    connect(m_titleBar, &TitleBar::searchRequested, this, [this]() {
+
+    });
+
+    connect(m_titleBar, &TitleBar::searchCleared, this, [this]() {
+
+    });
+
+    connect(m_titleBar, &TitleBar::showAlertDialog, this, [this]() {
+
+    });
+
+    connect(m_titleBar, &TitleBar::showSettingsDialog, this, [this]() {
+        if (m_settingsDialog)
+            m_settingsDialog->close();
+
+        m_settingsDialog = new SettingsDialog(this);
+        m_settingsDialog->setAttribute(Qt::WA_DeleteOnClose, true);
+        m_settingsDialog->show();
+    });
+
+    connect(m_titleBar, &TitleBar::minimizeRequested, this, [this]() {
+        showMinimized();
+    });
+    connect(m_titleBar, &TitleBar::maximizeRequested, this, [this]() {
+        if (isMaximized()) {
+            showNormal();
+            m_titleBar->setWindowMaximized(false);
+        } else {
+            showMaximized();
+            m_titleBar->setWindowMaximized(true);
+        }
+    });
+    connect(m_titleBar, &TitleBar::closeRequested, this, [this]() {
+        close();
+    });
 }
 
 void MainWindow::initToolBar()

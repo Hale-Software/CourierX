@@ -126,6 +126,8 @@
         <file>icons/icloud.png</file>
         <file>icons/icon.ico</file>
         <file>icons/icon.png</file>
+        <file>icons/icon-no-background-black.png</file>
+        <file>icons/icon-no-background-white.png</file>
         <file>icons/icon_128x128.png</file>
         <file>icons/internet-black.png</file>
         <file>icons/internet-cyan.png</file>
