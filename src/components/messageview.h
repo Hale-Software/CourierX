@@ -25,6 +25,7 @@ public:
     ~MessageView() override;
 
     void setMessageData(EmailMessage message);
+
     void setMessageBody(const QString &bodyHtml, const QString &bodyText);
     void setAttachments(const QList<MimePart> &attachments);
 

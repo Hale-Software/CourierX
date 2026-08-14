@@ -5,12 +5,14 @@
 #include <QDir>
 #include <QDebug>
 
+#include <libcourierx/logger.h>
 #include <libcourierx/platform/platform.h>
 #include <libcourierx/exceptions/error-service.h>
 #include <libcourierx/util/single-instance-controller.h>
 #include <libcourierx/io/database-manager.h>
 #include <libcourierx/clients/imap-client.h>
 
+#include "AddAccountDialog.h"
 #include "MainWindow.h"
 #include "SplashScreenWidget.h"
 #include <config.h>
@@ -24,6 +26,10 @@ int main(int argc, char *argv[])
     QApplication::setOrganizationName(COURIERX_COMPANY_NAME);
     QApplication::setApplicationName(COURIERX_PRODUCT_NAME);
     QApplication::setApplicationVersion(COURIERX_VERSION_CANONICAL);
+
+    qInstallMessageHandler(Logger::messageHandler);
+    qCDebug(logCore) << "CourierX" << COURIERX_VERSION_STRING << "(" << COURIERX_BUILD_TYPE << "build" << COURIERX_BUILD_NUMBER << ") starting...";
+    logDeviceInfo();
 /*
     QSettings settings("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", QSettings::NativeFormat);
     QString appName = QCoreApplication::applicationName();
@@ -43,7 +49,12 @@ int main(int argc, char *argv[])
         //if (instanceController.checkForExistingInstance(QCoreApplication::arguments())) {
         //    return 0;
         //}
-
+/*
+        auto *addAccountDialog = new AddAccountDialog();
+        QObject::connect(addAccountDialog, &AddAccountDialog::accountAdded, []() { QApplication::quit(); });
+        addAccountDialog->show();
+        app.processEvents();
+*/
         auto *splash = new SplashScreenWidget(COURIERX_PRODUCT_NAME, COURIERX_VERSION_STRING);
         QObject::connect(splash, &SplashScreenWidget::quitRequested, []() { QApplication::quit(); });
         splash->show();
@@ -64,8 +75,8 @@ int main(int argc, char *argv[])
         bool runInSystemTray = app.arguments().contains("--system-tray");
         auto *window = new MainWindow(&dbManager, &imapClient, runInSystemTray);
 
-        QObject::connect(window, &MainWindow::readyToShow, splash, &QWidget::close);
-        QObject::connect(window, &MainWindow::loginRequired, splash, &QWidget::close);
+        QObject::connect(window, &MainWindow::readyToShow, splash, &SplashScreenWidget::close);
+        QObject::connect(window, &MainWindow::loginRequired, splash, &SplashScreenWidget::close);
         QObject::connect(window, &MainWindow::quitApplication, []() { QApplication::quit(); });
 
         //QObject::connect(&instanceController, &SingleInstanceController::argumentsReceived, [&window](const QStringList &arguments) {

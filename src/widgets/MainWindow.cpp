@@ -21,13 +21,9 @@
 #include <QTimer>
 #include <QDebug>
 
-#include <qglobal.h>
-
 #include "libcourierx/logger.h"
 #include "styles/MailListItemDelegate.h"
 
-
-static Logger* globalRedirector = nullptr;
 
 MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool runInSystemTray, QWidget *parent)
     : QMainWindow(parent),
@@ -47,28 +43,11 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
 {
     ui->setupUi(this);
 
-    qInstallMessageHandler(Logger::messageHandler);
-    globalRedirector = Logger::instance();
-
     qCDebug(logCore) << "Starting main window...";
 
-    m_mainToolBar = new MainToolBar(this);
-    ui->verticalLayout_2->insertWidget(0, m_mainToolBar);
-    ui->verticalLayout_2->setStretch(1, 1);
-
-    connect(m_mainToolBar, &MainToolBar::newEmailRequested, this, [this]() {
-        // TODO: open compose window once it exists
-    });
-    connect(m_mainToolBar, &MainToolBar::replyRequested, this, [this]() {
-        if (m_selectedUid == 0) return;
-        // TODO: open compose pre-filled from m_bodyCache[m_selectedUid]
-    });
-    connect(m_mainToolBar, &MainToolBar::deleteRequested, this, [this]() {
-        // TODO: IMAP STORE +FLAGS \Deleted, then EXPUNGE or move to Trash
-    });
-
-    m_statusBar = new StatusBar(this);
-    ui->verticalLayout_10->addWidget(m_statusBar);
+    initToolBar();
+    initStatusBar();
+    initImapClient();
 
     connect(m_databaseManager, &DatabaseManager::databaseUpdated, this, &MainWindow::refreshEmailList);
 
@@ -79,8 +58,6 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     connect(ui->emailListView, &QAbstractItemView::activated, this, &MainWindow::onMessageSelected);
     connect(ui->emailListView, &QAbstractItemView::clicked, this, &MainWindow::onMessageSelected);
 
-    connect(ui->settingsSideButton, &QPushButton::clicked, this, &MainWindow::showLogViewer);
-
     ui->emailFolderTreeView->setMaximumWidth(m_emailFolderPaneExpandedWidth);
     connect(ui->emailFolderViewToggleButton, &QPushButton::clicked, this, &MainWindow::onEmailFolderPaneToggleClicked);
 
@@ -88,22 +65,9 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     ui->emailFolderTreeView->setModel(m_mailFolderModel);
     ui->emailFolderTreeView->setHeaderHidden(true);
     connect(ui->emailFolderTreeView, &QAbstractItemView::clicked, this, &MainWindow::onFolderTreeClicked);
-    connect(m_imapClient, &ImapClient::folderListReady, this, &MainWindow::onFolderListReady);
 
     m_messageView = new MessageView(this);
     m_messageViewIndex = ui->emailStackedWidget->addWidget(m_messageView);
-
-    connect(m_imapClient, &ImapClient::connected, this, &MainWindow::onImapConnected);
-    connect(m_imapClient, &ImapClient::loginSucceeded, this, &MainWindow::onLoginSucceeded);
-    connect(m_imapClient, &ImapClient::loginFailed, this, &MainWindow::onLoginFailed);
-    connect(m_imapClient, &ImapClient::messageBodyReady, this, &MainWindow::onMessageBodyReady);
-    connect(m_imapClient, &ImapClient::errorOccurred, this, &MainWindow::onImapError);
-    connect(m_imapClient, &ImapClient::newMailArrived, this, &MainWindow::onNewMailArrived);
-    connect(m_imapClient, &ImapClient::newMailFetchFinished, this, [this]() {
-        //m_imapClient->fetchFolderList(m_account.id);
-        //m_imapClient->fetchMessageList(m_account.id, QStringLiteral("INBOX"), 50);
-        m_imapClient->enterIdleState(m_account.id, QStringLiteral("INBOX"));
-    });
 
     connect(m_calDavClient, &CalDavClient::eventsReady, this, &MainWindow::onCalendarEventsReady);
     connect(m_calDavClient, &CalDavClient::errorOccurred, this, &MainWindow::onCalendarError);
@@ -174,6 +138,11 @@ void MainWindow::systemTrayOpenApplicationRequested()
     }
 }
 
+void MainWindow::logViewerRequested()
+{
+    showLogViewer();
+}
+
 void MainWindow::showLogViewer()
 {
     if (m_logViewerDialog)
@@ -222,10 +191,9 @@ void MainWindow::onLoginSucceeded()
     //m_imapClient->enterIdleState(m_account.id, QStringLiteral("INBOX"));
     //startOptionalSync();
 
-    //if (!m_runInBackground)
-    //    this->showMaximized();
-    //emit readyToShow();
-    //QTimer::singleShot(10000, this, &MainWindow::tempPrivateSlot);
+    if (!m_runInBackground)
+        this->showMaximized();
+    emit readyToShow();
 }
 
 void MainWindow::tempPrivateSlot()
@@ -337,8 +305,35 @@ void MainWindow::onSavedAccountLoaded(const Account &account)
 void MainWindow::onNoSavedAccount()
 {
     qCDebug(logCore) << "No saved account found";
+    this->showMaximized();
     emit loginRequired();
 
+    if (m_addAccountDialog)
+        m_addAccountDialog->close();
+
+    m_addAccountDialog = new AddAccountDialog(this);
+    m_addAccountDialog->setAttribute(Qt::WA_DeleteOnClose);
+    m_addAccountDialog->show();
+
+    connect(m_addAccountDialog, &AddAccountDialog::accountAdded, this, [this](const Account &account) {
+        m_account = account;
+        if (!m_account.isValid()) {
+            qCWarning(logCore) << "Invalid account";
+            QMessageBox::warning(this, tr("Invalid Account"), tr("The account you entered is invalid."));
+            onNoSavedAccount();
+        } else {
+            qCDebug(logCore) << "Added account: " << m_account.emailAddress << " (" << m_account.imapHost << ")";
+            m_imapClient->connectAndLogin(m_account);
+        }
+    });
+
+    connect(m_addAccountDialog, &AddAccountDialog::windowClosing, this, [this]() {
+        if (!m_account.isValid()) {
+            qCWarning(logCore) << "User cancelled sign-in";
+            emit quitApplication();
+        }
+    });
+/*
     LoginDialog dialog(this);
     if (dialog.exec() != QDialog::Accepted) {
         qCDebug(logCore) << "User cancelled sign-in";
@@ -356,6 +351,20 @@ void MainWindow::onNoSavedAccount()
 
     qCDebug(logCore) << "Added account: " << m_account.emailAddress << " (" << m_account.imapHost << ")";
     m_imapClient->connectAndLogin(m_account);
+*/
+}
+
+void MainWindow::accountAdded(const Account &account)
+{
+    m_account = account;
+    if (!m_account.isValid()) {
+        qCWarning(logCore) << "Invalid account";
+        QMessageBox::warning(this, tr("Invalid Account"), tr("The account you entered is invalid."));
+        onNoSavedAccount();
+    } else {
+        qCDebug(logCore) << "Added account: " << m_account.emailAddress << " (" << m_account.imapHost << ")";
+        m_imapClient->connectAndLogin(m_account);
+    }
 }
 
 void MainWindow::onSilentRefreshSucceeded(const QString &newAccessToken, int expiresInSeconds)
@@ -410,6 +419,96 @@ void MainWindow::onFolderTreeClicked(const QModelIndex &index)
     if (folder.isEmpty())
         return;
     m_imapClient->fetchMessageList(m_account.id, folder, 50);
+}
+
+void MainWindow::initToolBar()
+{
+    m_mainToolBar = new MainToolBar(this);
+    ui->verticalLayout_2->insertWidget(0, m_mainToolBar);
+    ui->verticalLayout_2->setStretch(1, 1);
+
+    connect(m_mainToolBar, &MainToolBar::newEmailRequested, this, [this]() {
+        // TODO: open compose window once it exists
+    });
+    connect(m_mainToolBar, &MainToolBar::replyRequested, this, [this]() {
+        if (m_selectedUid == 0) return;
+        // TODO: open compose pre-filled from m_bodyCache[m_selectedUid]
+    });
+    connect(m_mainToolBar, &MainToolBar::deleteRequested, this, [this]() {
+        // TODO: IMAP STORE +FLAGS \Deleted, then EXPUNGE or move to Trash
+    });
+
+    connect(m_mainToolBar, &MainToolBar::fetchNewMailInFolderRequested, this, [this]() {
+        m_imapClient->fetchNewMail(m_account.id, QStringLiteral("INBOX"));
+    });
+
+    connect(m_mainToolBar, &MainToolBar::fetchFolderListRequested, this, [this]() {
+        m_imapClient->fetchFolderList(m_account.id);
+    });
+
+    connect(m_mainToolBar, &MainToolBar::enterIdleModeRequested, this, [this]() {
+        m_imapClient->enterIdleState(m_account.id, QStringLiteral("INBOX"));
+    });
+
+    connect(m_mainToolBar, &MainToolBar::exitIdleModeRequested, this, [this]() {
+        m_imapClient->exitIdleState();
+    });
+
+    connect(m_mainToolBar, &MainToolBar::syncCalendarRequested, this, [this]() {
+        qCDebug(logCore) << "Starting optional sync...";
+        if (m_account.syncCalendar) {
+            qCDebug(logCore) << "Syncing calendar...";
+            m_calDavClient->fetchUpcomingEvents(m_account);
+        } else {
+            m_calendarModel->setEvents({});
+        }
+    });
+
+    connect(m_mainToolBar, &MainToolBar::syncContactsRequested, this, [this]() {
+        if (m_account.syncContacts) {
+            qCDebug(logCore) << "Syncing contacts...";
+            m_cardDavClient->fetchContacts(m_account);
+        } else {
+            m_contactModel->setContacts({});
+        }
+    });
+
+    connect(m_mainToolBar, &MainToolBar::syncTasksRequested, this, [this]() {
+
+    });
+}
+
+void MainWindow::initStatusBar()
+{
+    m_statusBar = new StatusBar(this);
+    ui->verticalLayout_10->addWidget(m_statusBar);
+
+    connect(m_statusBar, &StatusBar::logViewerRequested, this, &MainWindow::logViewerRequested);
+}
+
+void MainWindow::initImapClient()
+{
+    //connect(m_imapClient, &ImapClient::downloadProgress, this, [this](qint64 received, qint64 total) {
+    //if (total <= 0)
+    //    return;
+    //const int percent = static_cast<int>((received * 100) / total);
+    //m_statusBar->setSendingReceivingProgress(percent);
+    //});
+
+    connect(m_imapClient, &ImapClient::connected, this, &MainWindow::onImapConnected);
+    connect(m_imapClient, &ImapClient::loginSucceeded, this, &MainWindow::onLoginSucceeded);
+    connect(m_imapClient, &ImapClient::loginFailed, this, &MainWindow::onLoginFailed);
+    connect(m_imapClient, &ImapClient::messageBodyReady, this, &MainWindow::onMessageBodyReady);
+    connect(m_imapClient, &ImapClient::errorOccurred, this, &MainWindow::onImapError);
+    connect(m_imapClient, &ImapClient::newMailArrived, this, &MainWindow::onNewMailArrived);
+    connect(m_imapClient, &ImapClient::folderListReady, this, &MainWindow::onFolderListReady);
+    connect(m_imapClient, &ImapClient::stateChanged, m_statusBar, &StatusBar::setConnectionStatus);
+    //connect(m_imapClient, &ImapClient::fetchProgress, m_statusBar, &StatusBar::setProgress);
+    connect(m_imapClient, &ImapClient::newMailFetchFinished, this, [this]() {
+        //m_imapClient->fetchFolderList(m_account.id);
+        //m_imapClient->fetchMessageList(m_account.id, QStringLiteral("INBOX"), 50);
+        //m_imapClient->enterIdleState(m_account.id, QStringLiteral("INBOX"));
+    });
 }
 
 void MainWindow::startOptionalSync()

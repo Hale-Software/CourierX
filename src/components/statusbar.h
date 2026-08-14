@@ -30,6 +30,7 @@ signals:
     void zoomChanged(double zoom);
     void normalViewRequested();
     void readingViewRequested();
+    void logViewerRequested();
 
 public slots:
     void clearMessage();
@@ -39,6 +40,7 @@ public slots:
     void setSendingReceivingProgress(int progress);
     void setConnectionStatus(const QString &status);
     void setZoom(double zoom);
+    void setProgress(int current, int total);
 
 private slots:
     void onSendReceiveMessageClicked();

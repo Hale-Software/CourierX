@@ -119,21 +119,17 @@ bool isMicrosoftDefenderActive()
 
 void logDeviceInfo()
 {
-    // Log Operating System and Kernel
     QString osStr = QString("OS: %1 (%2)")
                         .arg(QSysInfo::prettyProductName())
                         .arg(QSysInfo::kernelType() + " " + QSysInfo::kernelVersion());
 
-    // Log CPU Architecture
     QString cpuStr = QString("CPU Architecture: %1 (Build: %2)")
     .arg(QSysInfo::currentCpuArchitecture())
     .arg(QSysInfo::buildCpuArchitecture());
 
-    // Thread Count (Good indicator of logical cores available for FFmpeg)
     QString threadStr = QString("Logical Cores: %1")
     .arg(QThread::idealThreadCount());
 
-    // Primary Display Information
     QString screenStr = "Display: Unknown";
     if (QScreen *primaryScreen = QGuiApplication::primaryScreen()) {
         QRect geometry = primaryScreen->geometry();
@@ -143,15 +139,20 @@ void logDeviceInfo()
         .arg(primaryScreen->refreshRate());
     }
 
-    // Disk Space (App Data Drive)
     QStorageInfo storage(QDir::currentPath());
     QString storageStr = QString("Storage: %1 GB Free / %2 GB Total")
     .arg(storage.bytesAvailable() / (1024 * 1024 * 1024))
     .arg(storage.bytesTotal() / (1024 * 1024 * 1024));
 
-    // --- Write specs to log ---
-    QString finalSpecLog = QString("\n--- DEVICE SPECIFICATIONS ---\n%1\n%2\n%3\n%4\n%5\n-----------------------------")
-    .arg(osStr, cpuStr, threadStr, screenStr, storageStr);
+    // Elevation and antivirus status matter for support triage -- a chunk of
+    // file-permission/keychain issues only reproduce under one or the other,
+    // so log them alongside the rest of the spec block instead of leaving
+    // these two already-written functions computed and unused.
+    const QString adminStr = QString("Running Elevated: %1").arg(isRunningAsAdmin() ? "Yes" : "No");
+    const QString defenderStr = QString("Windows Defender Active: %1").arg(isMicrosoftDefenderActive() ? "Yes" : "No");
 
-    qDebug() << finalSpecLog;
+    QString finalSpecLog = QString("\n--- DEVICE SPECIFICATIONS ---\n%1\n%2\n%3\n%4\n%5\n%6\n%7\n-----------------------------")
+    .arg(osStr, cpuStr, threadStr, screenStr, storageStr, adminStr, defenderStr);
+
+    qCDebug(logCore) << finalSpecLog;
 }

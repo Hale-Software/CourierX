@@ -1,3 +1,6 @@
+#include <QColor>
+#include <QFont>
+
 #include "LogTableModel.h"
 
 
@@ -59,6 +62,22 @@ QVariant LogTableModel::data(const QModelIndex &index, int role) const
             default: return QVariant();
         }
     }
+
+    if (role == Qt::ForegroundRole) {
+        switch (log.level) {
+            case LogLevel::Warning: return QColor(0xc9, 0x8a, 0x1a);
+            case LogLevel::Error:   return QColor(0xd9, 0x53, 0x4f);
+            case LogLevel::Fatal:   return QColor(0xb3, 0x2b, 0xb3);
+            default: return QVariant();
+        }
+    }
+
+    if (role == Qt::FontRole && (log.level == LogLevel::Error || log.level == LogLevel::Fatal)) {
+        QFont font;
+        font.setBold(true);
+        return font;
+    }
+
     return QVariant();
 }
 

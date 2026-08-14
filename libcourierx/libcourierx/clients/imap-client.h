@@ -94,6 +94,25 @@ signals:
     void errorOccurred(const QString &message);
     void newMailArrived(int totalEmails);
     void newMailFetchFinished();
+    void fetchProgress(int current, int total);
+
+    /**
+     * @brief Fired whenever the internal state machine transitions.
+     *
+     * Human-readable (stateToString()) so it can be dropped straight
+     * into a status bar label without the UI needing to know about
+     * the State enum.
+     */
+    void stateChanged(const QString &stateText);
+
+    /**
+     * @brief Fired while a literal payload (e.g. a message body) is
+     * being accumulated out of the socket buffer.
+     *
+     * @param bytesReceived bytes of the current literal received so far
+     * @param bytesTotal total announced length of the current literal
+     */
+    void downloadProgress(qint64 bytesReceived, qint64 bytesTotal);
 
 private slots:
     /**
@@ -122,12 +141,12 @@ private:
     /**
      *  @brief Connection Watchdog Time
      */
-    static constexpr int kConnectTimeoutMs = 15000;
+    static constexpr int kConnectTimeoutMs = 150000;
 
     /**
      *  @brief Command Watchdog Time
      */
-    static constexpr int kCommandTimeoutMs = 30000;
+    static constexpr int kCommandTimeoutMs = 300000;
 
     /**
      *  @brief Idle Refresh Interval
@@ -167,6 +186,21 @@ private:
         Idling,
         FetchingFolders
     };
+
+    static QString stateToString(State state);
+
+    /**
+     * @brief Sets m_state and emits stateChanged() with the new
+     * state's human-readable name.
+     *
+     * Single choke point for state transitions so every assignment
+     * to m_state is guaranteed to notify listeners (e.g. the status
+     * bar) -- rather than relying on every call site to remember to
+     * emit it manually.
+     *
+     * @param newState
+     */
+    void setState(State newState);
 
     /**
      *
@@ -340,6 +374,7 @@ private:
     QStringList m_pendingFolders;
 
     QVector<int> m_pendingLiteralLengths;
+    qint64 m_currentLiteralTotalBytes = 0;
     QVector<EmailMessage> m_pendingMessages;
     QMap<quint32, EmailMessage> m_cache;
 

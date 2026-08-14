@@ -43,8 +43,18 @@ signals:
 
     void sendReceiveAllFoldersRequested();
 
+
+    void fetchNewMailInFolderRequested();
+    void fetchFolderListRequested();
+    void enterIdleModeRequested();
+    void exitIdleModeRequested();
+    void syncCalendarRequested();
+    void syncContactsRequested();
+    void syncTasksRequested();
+
 private:
     void buildHomeTab();
+    void buildSendReceiveTab();
 
     Ui::MainToolBar *ui;
 

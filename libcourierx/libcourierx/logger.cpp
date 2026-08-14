@@ -56,7 +56,30 @@ void Logger::initLogFile()
 
     if (!m_logFile.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text)) {
         qCCritical(logLogger) << "Failed to open log file at " << m_logFile.fileName() << ". Error: " << m_logFile.errorString();
+        return;
     }
+
+    writeSessionBanner();
+}
+
+void Logger::writeSessionBanner()
+{
+    const QString banner = QStringLiteral("=== CourierX %1 (%2 build %3) - log file opened %4 ===")
+        .arg(QString(COURIERX_VERSION_STRING),
+             QString(COURIERX_BUILD_TYPE),
+             QString(COURIERX_BUILD_NUMBER),
+             QDateTime::currentDateTime().toString(Qt::ISODate));
+
+    m_logFile.write((banner + "\n").toUtf8());
+    m_logFile.flush();
+
+    LogMessage bannerMessage;
+    bannerMessage.timestamp = QDateTime::currentDateTime().toString("HH:mm:ss.zzz");
+    bannerMessage.level = LogLevel::Info;
+    bannerMessage.component = QStringLiteral("Session");
+    bannerMessage.message = banner;
+    bannerMessage.fullText = banner;
+    m_logMessages.append(bannerMessage);
 }
 
 void Logger::rotateLogs(const QDir &logDir, const int maxLogs)
@@ -134,6 +157,11 @@ void Logger::messageHandler(const QtMsgType type, const QMessageLogContext& cont
         if (logger->m_logFile.isOpen()) {
             logger->m_logFile.write((output + "\n").toUtf8());
             logger->m_logFile.flush();
+
+            if (logger->m_logFile.size() > kMaxLogSizeBytes) {
+                logger->m_logFile.close();
+                logger->initLogFile();
+            }
         }
 
         logger->m_logMessages.append(newMessage);

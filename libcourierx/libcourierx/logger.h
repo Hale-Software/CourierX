@@ -31,8 +31,11 @@ private:
     ~Logger() override;
 
     void initLogFile();
+    void writeSessionBanner();
     static void rotateLogs(const QDir& logDir, int maxLogs);
     static QString formatMessage(QtMsgType type, const QMessageLogContext& context, const QString& msg);
+
+    static constexpr qint64 kMaxLogSizeBytes = 10LL * 1024 * 1024;
 
     QString m_logFileName;
     QFile m_logFile;

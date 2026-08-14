@@ -1,23 +1,35 @@
 target_sources(
-        courierx PRIVATE
-        dialogs/AboutDialog.cpp
-        dialogs/AboutDialog.h
-        dialogs/AddAccountDialog.cpp
-        dialogs/AddAccountDialog.h
-        dialogs/ErrorDialog.cpp
-        dialogs/ErrorDialog.h
-        dialogs/FeedbackDialog.cpp
-        dialogs/FeedbackDialog.h
-        dialogs/HelpDialog.cpp
-        dialogs/HelpDialog.h
-        dialogs/LoginDialog.cpp
-        dialogs/LoginDialog.h
-        dialogs/LogUploadDialog.cpp
-        dialogs/LogUploadDialog.h
-        dialogs/LogViewerDialog.cpp
-        dialogs/LogViewerDialog.h
-        dialogs/ReleaseNotesDialog.cpp
-        dialogs/ReleaseNotesDialog.h
-        dialogs/UpdateDialog.cpp
-        dialogs/UpdateDialog.h
+    courierx PRIVATE
+    dialogs/AboutDialog.cpp
+    dialogs/AboutDialog.h
+    dialogs/AccountAddedWidget.cpp
+    dialogs/AccountAddedWidget.h
+    dialogs/AddAccountDialog.cpp
+    dialogs/AddAccountDialog.h
+    dialogs/AddAccountWidget.cpp
+    dialogs/AddAccountWidget.h
+    dialogs/AddingAccountWidget.cpp
+    dialogs/AddingAccountWidget.h
+    dialogs/AdvancedSetupWidget.cpp
+    dialogs/AdvancedSetupWidget.h
+    dialogs/ErrorDialog.cpp
+    dialogs/ErrorDialog.h
+    dialogs/FeedbackDialog.cpp
+    dialogs/FeedbackDialog.h
+    dialogs/HelpDialog.cpp
+    dialogs/HelpDialog.h
+    dialogs/ImapAccountSetupWidget.cpp
+    dialogs/ImapAccountSetupWidget.h
+    dialogs/LoginDialog.cpp
+    dialogs/LoginDialog.h
+    dialogs/LogUploadDialog.cpp
+    dialogs/LogUploadDialog.h
+    dialogs/LogViewerDialog.cpp
+    dialogs/LogViewerDialog.h
+    dialogs/PopAccountSetupWidget.cpp
+    dialogs/PopAccountSetupWidget.h
+    dialogs/ReleaseNotesDialog.cpp
+    dialogs/ReleaseNotesDialog.h
+    dialogs/UpdateDialog.cpp
+    dialogs/UpdateDialog.h
 )

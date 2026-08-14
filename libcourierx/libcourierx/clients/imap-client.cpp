@@ -21,7 +21,7 @@ ImapClient::ImapClient(DatabaseManager *dbManager, QObject *parent)
     connect(&m_idleRefreshTimer, &QTimer::timeout, this, &ImapClient::onIdleRefreshTimer);
 }
 
-void ImapClient::armWatchdog(int timeoutMs)
+void ImapClient::armWatchdog(const int timeoutMs)
 {
     m_watchdogTimer.start(timeoutMs);
 }
@@ -33,8 +33,34 @@ void ImapClient::disarmWatchdog()
 
 void ImapClient::onWatchdogTimeout()
 {
-    qCWarning(logIMAP) << "IMAP operation timed out in state" << static_cast<int>(m_state);
+    qCWarning(logIMAP) << "IMAP operation timed out in state" << stateToString(m_state);
     resetConnection(QStringLiteral("Timed out waiting for a respone from the server"));
+}
+
+QString ImapClient::stateToString(const State state)
+{
+    switch (state) {
+        case State::Disconnected:           return QStringLiteral("Disconnected");
+        case State::Connecting:             return QStringLiteral("Connecting");
+        case State::AwaitingGreeting:       return QStringLiteral("AwaitingGreeting");
+        case State::LoggingIn:              return QStringLiteral("LoggingIn");
+        case State::Idle:                   return QStringLiteral("Idle");
+        case State::FetchingFolders:        return QStringLiteral("FetchingFolderList");
+        case State::FetchingList:           return QStringLiteral("FetchingMessageList");
+        case State::FetchingNewMail:        return QStringLiteral("FetchingNewMail");
+        case State::FetchingBody:           return QStringLiteral("FetchingMessageBody");
+        case State::Selecting:              return QStringLiteral("SelectingMailbox");
+        case State::SelectingForNewMail:    return QStringLiteral("SelectingMailboxForNew Mail");
+        case State::Idling:                 return QStringLiteral("Idling");
+        default:                            return QStringLiteral("Unknown");
+    }
+    return QStringLiteral("Unknown");
+}
+
+void ImapClient::setState(const State newState)
+{
+    m_state = newState;
+    emit stateChanged(stateToString(newState));
 }
 
 void ImapClient::onIdleRefreshTimer()
@@ -53,7 +79,7 @@ void ImapClient::resetConnection(const QString &reason)
 
     m_socket.abort();
 
-    m_state = State::Disconnected;
+    setState(State::Disconnected);
     m_isIdling = false;
     m_idleModeEnabled = false;
     m_idleAccountId = -1;
@@ -67,6 +93,7 @@ void ImapClient::resetConnection(const QString &reason)
     m_pendingLiteralLengths.clear();
     m_literalBytesRemaining = 0;
     m_pendingLiteralTotalBytes = 0;
+    m_currentLiteralTotalBytes = 0;
     m_pendingMessages.clear();
     m_pendingFolders.clear();
     m_selectedExists = 0;
@@ -96,7 +123,7 @@ void ImapClient::connectAndLogin(const Account &account)
     qCDebug(logIMAP) << "Connecting to IMAP server " << account.imapHost << account.imapPort << "...";
 
     m_account = account;
-    m_state = State::Connecting;
+    setState(State::Connecting);
     m_buffer.clear();
     m_isIdling = false;
     m_selectedExists = 0;
@@ -125,7 +152,7 @@ void ImapClient::fetchNewMail(const int accountId, const QString &folderName)
     m_newMailFolder = folderName;
     m_newMailLastUid = m_dbManager->getLastUid(accountId, folderName);
     qCDebug(logIMAP) << "Last UID: " << m_newMailLastUid;
-    m_state = State::SelectingForNewMail;
+    setState(State::SelectingForNewMail);
     sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folderName)));
 }
 
@@ -152,7 +179,7 @@ void ImapClient::fetchMessageList(int accountId, const QString &folder, int maxC
 
     m_requestedMaxCount = maxCount;
     m_selectedExists = 0;
-    m_state = State::Selecting;
+    setState(State::Selecting);
     sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folder)));
 }
 
@@ -173,7 +200,8 @@ void ImapClient::fetchMessageBody(quint32 uid)
     }
 
     m_pendingBodyUid = uid;
-    m_state = State::FetchingBody;
+    setState(State::FetchingBody);
+    // TODO
     // BODY.PEEK[] (not BODY.PEEK[TEXT]) fetches the full raw message
     // including headers -- MimeParser needs the headers to find
     // Content-Type/boundary for multipart messages. Costs more bytes on
@@ -183,7 +211,7 @@ void ImapClient::fetchMessageBody(quint32 uid)
     sendCommand(QStringLiteral("UID FETCH %1 (BODY.PEEK[])").arg(uid));
 }
 
-void ImapClient::fetchFolderList(int accountId)
+void ImapClient::fetchFolderList(const int accountId)
 {
     qCDebug(logIMAP) << "Fetching folder list for account " << accountId << "...";
 
@@ -194,7 +222,7 @@ void ImapClient::fetchFolderList(int accountId)
     }
 
     m_pendingFolders.clear();
-    m_state = State::FetchingFolders;
+    setState(State::FetchingFolders);
     sendCommand(QStringLiteral("LIST \"\" \"*\""));
 }
 
@@ -213,7 +241,7 @@ void ImapClient::enterIdleState(const int accountId, const QString &folderName)
 
     m_currentTag = nextTag();
     sendRawLine(m_currentTag + QStringLiteral(" IDLE"));
-    m_state = State::Idling;
+    setState(State::Idling);
     m_isIdling = true;
     disarmWatchdog();
     m_idleRefreshTimer.start(kIdleRefreshIntervalMs);
@@ -247,7 +275,7 @@ void ImapClient::disconnectFromHost()
         m_socket.disconnectFromHost();
         disarmWatchdog();
         m_idleRefreshTimer.stop();
-        m_state = State::Disconnected;
+        setState(State::Disconnected);
         m_isIdling = false;
         m_idleModeEnabled = false;
         m_idleAccountId = -1;
@@ -259,7 +287,7 @@ void ImapClient::onEncrypted()
 {
     // Server sends an untagged greeting ("* OK ...") once the TLS
     // handshake completes; wait for it before logging in.
-    m_state = State::AwaitingGreeting;
+    setState(State::AwaitingGreeting);
     armWatchdog(kCommandTimeoutMs);
     emit connected();
 }
@@ -298,7 +326,7 @@ void ImapClient::beginLogin()
     } else {
         if (hasImapControlChars(m_account.emailAddress) || hasImapControlChars(m_account.appSpecificPassword)) {
             qCWarning(logIMAP) << "Refusing to log in: credentials contain CR/LF";
-            m_state = State::Idle;
+            setState(State::Idle);
             emit loginFailed(QStringLiteral("Invalid credentials"));
             return;
         }
@@ -322,8 +350,15 @@ void ImapClient::processBuffer()
             m_pendingLiteralPayload += m_buffer.left(take);
             m_buffer.remove(0, take);
             m_literalBytesRemaining -= take;
+
+            if (m_currentLiteralTotalBytes > 0) {
+                const qint64 received = m_currentLiteralTotalBytes - m_literalBytesRemaining;
+                emit downloadProgress(received, m_currentLiteralTotalBytes);
+            }
+
             if (m_literalBytesRemaining > 0)
                 return;
+            m_currentLiteralTotalBytes = 0;
             continue;
         }
 
@@ -350,6 +385,7 @@ void ImapClient::processBuffer()
             }
             m_pendingLineText += segment;
             m_literalBytesRemaining = static_cast<int>(literalLen);
+            m_currentLiteralTotalBytes = literalLen;
             m_pendingLiteralLengths.push_back(m_literalBytesRemaining);
             continue;
         }
@@ -377,7 +413,7 @@ void ImapClient::processBuffer()
 void ImapClient::processLine(const QByteArray &line, const QVector<QByteArray> &literals)
 {
     if (m_state == State::AwaitingGreeting && line.startsWith("* OK")) {
-        m_state = State::LoggingIn;
+        setState(State::LoggingIn);
         beginLogin();
         return;
     }
@@ -393,7 +429,7 @@ void ImapClient::processLine(const QByteArray &line, const QVector<QByteArray> &
         if (line.startsWith("* ")) { handleIdleUntagged(line); return; }
         if (line.startsWith(m_currentTag.toUtf8() + " ")) {
             disarmWatchdog();
-            m_state = State::Idle;
+            setState(State::Idle);
             if (m_pendingIdleAction) {
                 auto action = m_pendingIdleAction;
                 m_pendingIdleAction = nullptr;
@@ -467,18 +503,19 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
     switch (m_state) {
         case State::LoggingIn:
             if (ok) {
-                m_state = State::Idle;
+                setState(State::Idle);
                 emit loginSucceeded();
             } else {
-                m_state = State::Idle;
+                setState(State::Idle);
                 emit loginFailed(QString::fromUtf8(statusLine));
             }
             break;
 
         case State::Selecting:
             if (ok) {
-                m_state = State::FetchingList;
+                setState(State::FetchingList);
                 m_pendingMessages.clear();
+                emit fetchProgress(0, m_requestedMaxCount);
                 // Use the EXISTS count captured off the SELECT response to
                 // request only the most recent m_requestedMaxCount messages
                 // by sequence number, rather than UID FETCH 1:* which pulls
@@ -499,27 +536,27 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
                             "FETCH %1 (UID FLAGS BODY.PEEK[HEADER.FIELDS (SUBJECT FROM TO DATE)] BODY.PEEK[TEXT]<0.200>)")
                             .arg(range));
             } else {
-                m_state = State::Idle;
+                setState(State::Idle);
                 emit errorOccurred(QStringLiteral("SELECT failed: %1").arg(QString::fromUtf8(statusLine)));
             }
             break;
 
         case State::SelectingForNewMail:
             if (ok) {
-                m_state = State::FetchingNewMail;
+                setState(State::FetchingNewMail);
                 m_pendingMessages.clear();
                 const quint32 startUid = static_cast<quint32>(m_newMailLastUid) + 1;
                 sendCommand(QStringLiteral(
                             "UID FETCH %1:* (FLAGS BODY.PEEK[HEADER.FIELDS (SUBJECT FROM TO DATE)] BODY.PEEK[TEXT]<0.200>)")
                             .arg(startUid));
             } else {
-                m_state = State::Idle;
+                setState(State::Idle);
                 emit errorOccurred(QStringLiteral("SELECT failed: %1").arg(QString::fromUtf8(statusLine)));
             }
             break;
 
         case State::FetchingList: {
-            m_state = State::Idle;
+            setState(State::Idle);
             // Keep only the most recent N messages.
             QVector<EmailMessage> result = m_pendingMessages;
             if (result.size() > m_requestedMaxCount)
@@ -531,7 +568,7 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
         }
 
         case State::FetchingNewMail: {
-            m_state = State::Idle;
+            setState(State::Idle);
             QList<EmailRecord> newMessages;
 
             for (const EmailMessage &msg : std::as_const(m_pendingMessages)) {
@@ -560,7 +597,7 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
         }
 
         case State::FetchingBody: {
-            m_state = State::Idle;
+            setState(State::Idle);
             auto it = m_cache.find(m_pendingBodyUid);
             const QString plain = (it != m_cache.end()) ? it->bodyPlain : QString();
             const QString html  = (it != m_cache.end()) ? it->bodyHtml  : QString();
@@ -570,7 +607,7 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
         }
 
         case State::FetchingFolders:
-            m_state = State::Idle;
+            setState(State::Idle);
             emit folderListReady(m_pendingFolders);
             break;
 
@@ -728,8 +765,10 @@ void ImapClient::parseFetchListLine(const QByteArray &line, const QVector<QByteA
     if (uidMatch.hasMatch())
         msg.uid = uidMatch.captured(1).toUInt();
 
-    if (msg.uid == 0)
+    if (msg.uid == 0) {
+        qCWarning(logIMAP) << "FETCH response line had no parseable UID, skipping:" << text.left(120);
         return;
+    }
 
     msg.seen = text.contains(QStringLiteral("\\Seen"));
 
@@ -777,14 +816,23 @@ void ImapClient::parseFetchListLine(const QByteArray &line, const QVector<QByteA
     msg.snippet = snippet.trimmed();
 
     m_pendingMessages.push_back(msg);
+    qCDebug(logIMAP) << "Parsed message UID" << msg.uid << "subject:" << msg.subject.left(60);
+
+    if (m_state == State::FetchingList) {
+        emit fetchProgress(m_pendingMessages.size(), m_requestedMaxCount);
+    } else if (m_state == State::FetchingNewMail) {
+        emit fetchProgress(m_pendingMessages.size(), 0);
+    }
 }
 
 void ImapClient::parseFetchBodyLine(const QByteArray &line, const QByteArray &rawMessageLiteral)
 {
     static const QRegularExpression uidRe(QStringLiteral("UID (\\d+)"));
     const auto match = uidRe.match(QString::fromUtf8(line));
-    if (!match.hasMatch())
+    if (!match.hasMatch()) {
+        qCWarning(logIMAP) << "FETCH BODY response had no parseable UID, discarding" << rawMessageLiteral.size() << "byte literal";
         return;
+    }
 
     const quint32 uid = match.captured(1).toUInt();
     const ParsedEmail parsed = m_mimeParser.parseMessage(rawMessageLiteral);
@@ -795,6 +843,9 @@ void ImapClient::parseFetchBodyLine(const QByteArray &line, const QByteArray &ra
     entry.bodyHtml = parsed.htmlBody;
     entry.attachments = parsed.attachments;   // NEW
     entry.bodyLoaded = true;
+
+    qCDebug(logIMAP) << "Loaded body for UID" << uid << "- plain:" << parsed.plainTextBody.size()
+                     << "chars, html:" << parsed.htmlBody.size() << "chars, attachments:" << parsed.attachments.size();
 }
 
 void ImapClient::onSslErrors(const QList<QSslError> &errors)

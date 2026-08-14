@@ -25,6 +25,7 @@
 #include "MessageView.h"
 #include "MailListItemDelegate.h"
 #include "MailFolderModel.h"
+#include "AddAccountDialog.h"
 #include "MainToolBar.h"
 #include "StatusBar.h"
 #include "LoginDialog.h"
@@ -54,6 +55,7 @@ class MainWindow : public QMainWindow
 {
     Q_OBJECT
 
+    friend class AddAccountDialog;
     friend class LogViewerDialog;
 
 public:
@@ -70,9 +72,11 @@ protected:
 
 public slots:
     void quitRequested();
+    void accountAdded(const Account &account);
     void refreshEmailList();
     void systemTrayClicked();
     void systemTrayOpenApplicationRequested();
+    void logViewerRequested();
 
 private slots:
     void showLogViewer();
@@ -100,6 +104,9 @@ private slots:
     void onFolderTreeClicked(const QModelIndex &index);
 
 private:
+    void initToolBar();
+    void initStatusBar();
+    void initImapClient();
     void startOptionalSync();
     void renderSelectedMessage();
     void startAutoLogin();
@@ -127,6 +134,7 @@ private:
     QPropertyAnimation *m_emailFolderPaneAnimation = nullptr;
     const EmailMessage *m_selectedMessage = nullptr;
 
+    QPointer<AddAccountDialog> m_addAccountDialog;
     QPointer<LogViewerDialog> m_logViewerDialog;
 
     bool m_isQuitting = false;

@@ -13,9 +13,9 @@
   <property name="windowTitle">
    <string>StatusBar</string>
   </property>
-  <layout class="QHBoxLayout" name="horizontalLayout" stretch="1,0,0,0,0,0,0">
+  <layout class="QHBoxLayout" name="horizontalLayout" stretch="2,0,0,0,0,0,0">
    <property name="spacing">
-    <number>6</number>
+    <number>16</number>
    </property>
    <property name="leftMargin">
     <number>6</number>
@@ -32,85 +32,35 @@
    <item>
     <widget class="QLabel" name="message">
      <property name="text">
-      <string>Filter applied</string>
+      <string/>
      </property>
     </widget>
    </item>
    <item>
-    <widget class="QStackedWidget" name="sendReceiveWidget">
+    <widget class="QPushButton" name="sendReceiveMessage">
+     <property name="text">
+      <string>Send/Receive error</string>
+     </property>
+     <property name="icon">
+      <iconset resource="courierx.qrc">
+       <normaloff>:/icons/warning-orange.png</normaloff>:/icons/warning-orange.png</iconset>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QProgressBar" name="sendReceiveProgress">
      <property name="minimumSize">
       <size>
-       <width>164</width>
+       <width>130</width>
        <height>0</height>
       </size>
      </property>
-     <property name="currentIndex">
+     <property name="value">
       <number>0</number>
      </property>
-     <widget class="QWidget" name="page_3"/>
-     <widget class="QWidget" name="page">
-      <layout class="QHBoxLayout" name="horizontalLayout_2">
-       <property name="spacing">
-        <number>0</number>
-       </property>
-       <property name="leftMargin">
-        <number>0</number>
-       </property>
-       <property name="topMargin">
-        <number>0</number>
-       </property>
-       <property name="rightMargin">
-        <number>0</number>
-       </property>
-       <property name="bottomMargin">
-        <number>0</number>
-       </property>
-       <item>
-        <widget class="QPushButton" name="sendReceiveMessage">
-         <property name="text">
-          <string>Send/Receive error</string>
-         </property>
-         <property name="icon">
-          <iconset resource="courierx.qrc">
-           <normaloff>:/icons/warning-orange.png</normaloff>:/icons/warning-orange.png</iconset>
-         </property>
-        </widget>
-       </item>
-      </layout>
-     </widget>
-     <widget class="QWidget" name="page_2">
-      <layout class="QHBoxLayout" name="horizontalLayout_3">
-       <property name="leftMargin">
-        <number>0</number>
-       </property>
-       <property name="topMargin">
-        <number>0</number>
-       </property>
-       <property name="rightMargin">
-        <number>0</number>
-       </property>
-       <property name="bottomMargin">
-        <number>0</number>
-       </property>
-       <item>
-        <widget class="QLabel" name="label">
-         <property name="text">
-          <string>Send/Receive</string>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QProgressBar" name="sendReceiveProgress">
-         <property name="value">
-          <number>0</number>
-         </property>
-         <property name="textVisible">
-          <bool>false</bool>
-         </property>
-        </widget>
-       </item>
-      </layout>
-     </widget>
+     <property name="textVisible">
+      <bool>false</bool>
+     </property>
     </widget>
    </item>
    <item>
@@ -118,60 +68,114 @@
      <property name="text">
       <string>Connected</string>
      </property>
-    </widget>
-   </item>
-   <item>
-    <widget class="QPushButton" name="normalView">
-     <property name="text">
-      <string/>
-     </property>
-     <property name="icon">
-      <iconset resource="courierx.qrc">
-       <normaloff>:/icons/normal-view-white.png</normaloff>:/icons/normal-view-white.png</iconset>
-     </property>
-     <property name="iconSize">
-      <size>
-       <width>24</width>
-       <height>24</height>
-      </size>
+     <property name="margin">
+      <number>0</number>
      </property>
     </widget>
    </item>
    <item>
-    <widget class="QPushButton" name="readingView">
-     <property name="text">
-      <string/>
+    <layout class="QHBoxLayout" name="horizontalLayout_4">
+     <property name="spacing">
+      <number>0</number>
      </property>
-     <property name="icon">
-      <iconset resource="courierx.qrc">
-       <normaloff>:/icons/reading-view-white.png</normaloff>:/icons/reading-view-white.png</iconset>
+     <property name="rightMargin">
+      <number>0</number>
      </property>
-     <property name="iconSize">
-      <size>
-       <width>24</width>
-       <height>24</height>
-      </size>
-     </property>
-    </widget>
+     <item>
+      <widget class="QPushButton" name="normalView">
+       <property name="text">
+        <string/>
+       </property>
+       <property name="icon">
+        <iconset resource="courierx.qrc">
+         <normaloff>:/icons/sidebar-white.png</normaloff>:/icons/sidebar-white.png</iconset>
+       </property>
+       <property name="iconSize">
+        <size>
+         <width>24</width>
+         <height>24</height>
+        </size>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="readingView">
+       <property name="text">
+        <string/>
+       </property>
+       <property name="icon">
+        <iconset resource="courierx.qrc">
+         <normaloff>:/icons/reading-view-white.png</normaloff>:/icons/reading-view-white.png</iconset>
+       </property>
+       <property name="iconSize">
+        <size>
+         <width>24</width>
+         <height>24</height>
+        </size>
+       </property>
+      </widget>
+     </item>
+    </layout>
    </item>
    <item>
-    <widget class="QSlider" name="zoomSlider">
-     <property name="sizePolicy">
-      <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-       <horstretch>0</horstretch>
-       <verstretch>0</verstretch>
-      </sizepolicy>
+    <layout class="QHBoxLayout" name="horizontalLayout_5" stretch="0,0,0">
+     <property name="rightMargin">
+      <number>0</number>
      </property>
-     <property name="value">
-      <number>50</number>
-     </property>
-     <property name="orientation">
-      <enum>Qt::Orientation::Horizontal</enum>
-     </property>
-    </widget>
+     <item>
+      <widget class="QPushButton" name="zoomOutButton">
+       <property name="text">
+        <string/>
+       </property>
+       <property name="icon">
+        <iconset resource="courierx.qrc">
+         <normaloff>:/icons/minus-white.png</normaloff>:/icons/minus-white.png</iconset>
+       </property>
+       <property name="iconSize">
+        <size>
+         <width>12</width>
+         <height>12</height>
+        </size>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QSlider" name="zoomSlider">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="value">
+        <number>50</number>
+       </property>
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="zoomInButton">
+       <property name="text">
+        <string/>
+       </property>
+       <property name="icon">
+        <iconset resource="courierx.qrc">
+         <normaloff>:/icons/plus-white.png</normaloff>:/icons/plus-white.png</iconset>
+       </property>
+       <property name="iconSize">
+        <size>
+         <width>12</width>
+         <height>12</height>
+        </size>
+       </property>
+      </widget>
+     </item>
+    </layout>
    </item>
    <item>
-    <widget class="QLabel" name="zoom">
+    <widget class="QLabel" name="zoomLabel">
      <property name="text">
       <string>10%</string>
      </property>

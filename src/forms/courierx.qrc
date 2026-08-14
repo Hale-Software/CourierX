@@ -28,6 +28,13 @@
         <file>icons/cancel-refresh-cyan.png</file>
         <file>icons/cancel-refresh-grey.png</file>
         <file>icons/cancel-refresh-white.png</file>
+        <file>icons/cancel-sync-black.png</file>
+        <file>icons/cancel-sync-cyan.png</file>
+        <file>icons/cancel-sync-green.png</file>
+        <file>icons/cancel-sync-grey.png</file>
+        <file>icons/cancel-sync-orange.png</file>
+        <file>icons/cancel-sync-red.png</file>
+        <file>icons/cancel-sync-white.png</file>
         <file>icons/chat-black.png</file>
         <file>icons/chat-cyan.png</file>
         <file>icons/chat-green.png</file>
@@ -174,6 +181,10 @@
         <file>icons/open-book-cyan.png</file>
         <file>icons/open-book-grey.png</file>
         <file>icons/open-book-white.png</file>
+        <file>icons/plus-black.png</file>
+        <file>icons/plus-cyan.png</file>
+        <file>icons/plus-grey.png</file>
+        <file>icons/plus-white.png</file>
         <file>icons/reading-view-black.png</file>
         <file>icons/reading-view-white.png</file>
         <file>icons/refresh-black.png</file>

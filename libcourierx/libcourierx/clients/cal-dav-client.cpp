@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "cal-dav-client.h"
+#include "../logger.h"
 #include "../util/dav-xml.h"
 #include "../util/dav-common.h"
 #include "../parsers/icalendar-parser.h"
@@ -67,7 +68,10 @@ void CalDavClient::fetchUpcomingEvents(const Account &account)
     m_pendingCalendarRequests = 0;
     m_hadError = false;
 
+    qCDebug(logCalDav) << "Starting CalDAV discovery for" << account.emailAddress << "at" << m_baseUrl.toString();
+
     if (!m_baseUrl.isValid() || m_baseUrl.host().isEmpty()) {
+        qCWarning(logCalDav) << "No valid CalDAV well-known URL configured for" << account.emailAddress;
         emit errorOccurred(QStringLiteral("No CalDAV server configured for this account."));
         return;
     }
@@ -100,6 +104,7 @@ void CalDavClient::discoverPrincipal()
         reply->deleteLater();
 
         if (reply->error() != QNetworkReply::NoError) {
+            qCWarning(logCalDav) << "PROPFIND for current-user-principal failed:" << reply->errorString();
             emit errorOccurred(
                 QStringLiteral("Could not reach CalDAV server: %1").arg(reply->errorString()));
             return;
@@ -109,10 +114,12 @@ void CalDavClient::discoverPrincipal()
         const QString principalHref =
             DavXml::firstElementText(body, QStringLiteral("current-user-principal"));
         if (principalHref.isEmpty()) {
+            qCWarning(logCalDav) << "Server response had no current-user-principal element";
             emit errorOccurred(QStringLiteral("CalDAV server did not report a principal URL."));
             return;
         }
 
+        qCDebug(logCalDav) << "Resolved principal:" << principalHref;
         discoverCalendarHomeSet(m_baseUrl.resolved(QUrl(principalHref)));
     });
 }
@@ -124,6 +131,7 @@ void CalDavClient::discoverCalendarHomeSet(const QUrl &principalUrl)
         reply->deleteLater();
 
         if (reply->error() != QNetworkReply::NoError) {
+            qCWarning(logCalDav) << "PROPFIND for current-user-home failed:" << reply->errorString();
             emit errorOccurred(
                 QStringLiteral("Could not resolve calendar home: %1").arg(reply->errorString()));
             return;
@@ -132,10 +140,12 @@ void CalDavClient::discoverCalendarHomeSet(const QUrl &principalUrl)
         const QByteArray body = reply->readAll();
         const QString homeHref = DavXml::firstElementText(body, QStringLiteral("calendar-home-set"));
         if (homeHref.isEmpty()) {
+            qCWarning(logCalDav) << "Server response has no current-user-home element";
             emit errorOccurred(QStringLiteral("CalDAV server did not report a calendar-home-set."));
             return;
         }
 
+        qCDebug(logCalDav) << "Resolved calendar home set:" << homeHref;
         discoverCalendars(m_baseUrl.resolved(QUrl(homeHref)));
     });
 }
@@ -147,6 +157,7 @@ void CalDavClient::discoverCalendars(const QUrl &homeSetUrl)
         reply->deleteLater();
 
         if (reply->error() != QNetworkReply::NoError) {
+            qCWarning(logCalDav) << "PROPFIND for current-user-calendar failed:" << reply->errorString();
             emit errorOccurred(QStringLiteral("Could not list calendars: %1").arg(reply->errorString()));
             return;
         }
@@ -161,6 +172,7 @@ void CalDavClient::discoverCalendars(const QUrl &homeSetUrl)
             calendarUrls.push_back(homeSetUrl.resolved(QUrl(item.href)));
         }
 
+        qCDebug(logCalDav) << "Resolved calendars:" << calendarUrls.count();
         if (calendarUrls.isEmpty()) {
             // No calendars is a valid (if unusual) state, not an error.
             emit eventsReady({});
@@ -176,21 +188,24 @@ void CalDavClient::discoverCalendars(const QUrl &homeSetUrl)
 void CalDavClient::fetchEventsForCalendar(const QUrl &calendarUrl)
 {
     QNetworkReply *reply = sendReport(calendarUrl, buildCalendarQueryBody(), 1);
-    connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, calendarUrl]() {
         reply->deleteLater();
 
         if (reply->error() == QNetworkReply::NoError) {
             const QByteArray body = reply->readAll();
             const auto items =
                 DavXml::parseMultistatus(body, QString(), QStringLiteral("calendar-data"));
+            int parsedCount = 0;
             for (const auto &item : items) {
                 if (item.dataText.isEmpty())
                     continue;
-                m_aggregatedEvents += ICalendarParser::parseEvents(item.dataText);
+                const auto events = ICalendarParser::parseEvents(item.dataText);
+                parsedCount += events.size();
+                m_aggregatedEvents += events;
             }
+            qCDebug(logCalDav) << "Fetched" << parsedCount << "events from" << calendarUrl.toString();
         } else {
-            // Best-effort aggregation: one calendar failing to load
-            // shouldn't blank out events successfully fetched from others.
+            qCWarning(logCalDav) << "REPORT failed for calendar" << calendarUrl.toString() << ":" << reply->errorString();
             m_hadError = true;
         }
 
@@ -204,9 +219,13 @@ void CalDavClient::finishCalendarFetch()
         return;
 
     if (m_aggregatedEvents.isEmpty() && m_hadError) {
+        qCWarning(logCalDav) << "All calendar fetches failed for" << m_account.emailAddress;
         emit errorOccurred(QStringLiteral("Failed to load any calendars."));
         return;
     }
+
+    qCDebug(logCalDav) << "CalDAV sync complete:" << m_aggregatedEvents.size() << "events"
+                       << (m_hadError ? "(some calendars failed and were skipped)" : "");
 
     std::sort(m_aggregatedEvents.begin(), m_aggregatedEvents.end(),
               [](const CalendarEvent &a, const CalendarEvent &b) { return a.start < b.start; });

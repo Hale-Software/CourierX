@@ -7,7 +7,10 @@
 #include <QStorageInfo>
 #include <QThread>
 #include <QOperatingSystemVersion>
+#include <QDir>
 #include <QDebug>
+
+#include "../logger-categories.h"
 
 #ifdef Q_OS_WIN
 
@@ -21,4 +24,5 @@
 #endif
 
 
-static void logDeviceInfo();
+bool isRunningAsAdmin();
+void logDeviceInfo();

@@ -10,7 +10,7 @@
 struct Account
 {
     int id = -1;
-    MailProvider provider = MailProvider::ICloud;
+    MailProvider provider = MailProvider::iCloud;
     QString displayName;
     QString emailAddress;
     QString appSpecificPassword;
@@ -30,7 +30,7 @@ struct Account
     static Account makeICloud()
     {
         Account a;
-        a.provider = MailProvider::ICloud;
+        a.provider = MailProvider::iCloud;
         a.imapHost = ICLOUD_IMAP_HOST_URL;
         a.imapPort = ICLOUD_IMAP_PORT;
         a.smtpHost = ICLOUD_SMTP_HOST_URL;
@@ -55,7 +55,7 @@ struct Account
             return false;
 
         switch (provider) {
-        case MailProvider::ICloud:
+        case MailProvider::iCloud:
             return !appSpecificPassword.isEmpty();
         case MailProvider::Gmail:
             return !oauthAccessToken.isEmpty();

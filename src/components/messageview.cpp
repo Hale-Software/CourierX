@@ -42,6 +42,7 @@ void MessageView::setMessageBody(const QString &bodyHtml, const QString &bodyTex
 {
     if (bodyHtml.isEmpty()) {
         ui->messageView->setPlainText(bodyText.isEmpty() ? tr("(no message)") : bodyText);
+        //ui->messageView->setPlainText(bodyText);
     } else {
         ui->messageView->setHtml(bodyHtml);
     }

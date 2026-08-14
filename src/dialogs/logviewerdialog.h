@@ -14,11 +14,7 @@
 
 
 QT_BEGIN_NAMESPACE
-
-namespace Ui {
-    class LogViewerDialog;
-}
-
+namespace Ui { class LogViewerDialog; }
 QT_END_NAMESPACE
 
 class QItemSelection;
@@ -46,7 +42,6 @@ private slots:
 
 private:
     static QString getLogLevelString(LogLevel level);
-    static QString getLogColor(int level);
 
     Ui::LogViewerDialog *ui;
     QList<LogMessage> m_logMessages;

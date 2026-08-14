@@ -22,6 +22,7 @@ MainToolBar::MainToolBar(QWidget *parent) : QWidget(parent), ui(new Ui::MainTool
     )"));
 */
     buildHomeTab();
+    buildSendReceiveTab();
 }
 
 MainToolBar::~MainToolBar()
@@ -145,5 +146,52 @@ void MainToolBar::buildHomeTab()
 
     layout->addWidget(connectivityGroup);
 
+    layout->addStretch(1);
+}
+
+void MainToolBar::buildSendReceiveTab()
+{
+    auto *layout = new QHBoxLayout(ui->sendReceiveTab);
+    layout->setContentsMargins(4, 2, 4, 2);
+    layout->setSpacing(0);
+
+    // "Fetch Items"
+    auto *fetchGroup = new RibbonGroup(tr("Fetch Items"), false, ui->sendReceiveTab);
+
+    auto *fetchAllButton = fetchGroup->addButton(QIcon(":/icons/refresh-green.png"), tr("Send/Receive All Folders"), true, RibbonButton::Size::Small);
+    connect(fetchAllButton, &QToolButton::clicked, this, &MainToolBar::sendReceiveAllFoldersRequested);
+
+    auto *fetchNewMailInFolderButton = fetchGroup->addButton(QIcon(":/icons/refresh-cyan.png"), tr("Update Folder"), true, RibbonButton::Size::Small);
+    connect(fetchNewMailInFolderButton, &QToolButton::clicked, this, &MainToolBar::fetchNewMailInFolderRequested);
+
+    auto *fetchFolderListButton = fetchGroup->addButton(QIcon(":/icons/refresh-folder-white.png"), tr("Fetch Folder List"), true, RibbonButton::Size::Small);
+    connect(fetchFolderListButton, &QToolButton::clicked, this, &MainToolBar::fetchFolderListRequested);
+
+    layout->addWidget(fetchGroup);
+
+    // "IDLE Group
+    auto *idleGroup = new RibbonGroup(tr("IDLE"), false, ui->sendReceiveTab);
+
+    auto *enableIdleButton = idleGroup->addButton(QIcon(":/icons/refresh-green.png"), tr("Enable IDLE"), true, RibbonButton::Size::Small);
+    connect(enableIdleButton, &QToolButton::clicked, this, &MainToolBar::enterIdleModeRequested);
+
+    auto *disableIdleButton = idleGroup->addButton(QIcon(":/icons/cancel-sync-orange.png"), tr("Disable IDLE"), true, RibbonButton::Size::Small);
+    connect(disableIdleButton, &QToolButton::clicked, this, &MainToolBar::exitIdleModeRequested);
+
+    layout->addWidget(idleGroup);
+
+    // Misc Syncs Group
+    auto *miscSyncsGroup = new RibbonGroup(tr("Misc Syncs"), false, ui->sendReceiveTab);
+
+    auto *syncCalendarButton = miscSyncsGroup->addButton(QIcon(":/icons/calendar-white.png"), tr("Sync Calendar"), true, RibbonButton::Size::Small);
+    connect(syncCalendarButton, &QToolButton::clicked, this, &MainToolBar::syncCalendarRequested);
+
+    auto *syncContactsButton = miscSyncsGroup->addButton(QIcon(":/icons/contacts-white.png"), tr("Sync Contacts"), true, RibbonButton::Size::Small);
+    connect(syncContactsButton, &QToolButton::clicked, this, &MainToolBar::syncContactsRequested);
+
+    auto *syncTasksButton = miscSyncsGroup->addButton(QIcon(":/icons/tasks-white.png"), tr("Sync Tasks"), true, RibbonButton::Size::Small);
+    connect(syncTasksButton, &QToolButton::clicked, this, &MainToolBar::syncTasksRequested);
+
+    layout->addWidget(miscSyncsGroup);
     layout->addStretch(1);
 }

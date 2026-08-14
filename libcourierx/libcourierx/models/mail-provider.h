@@ -2,6 +2,8 @@
 
 enum class MailProvider
 {
-    ICloud,
-    Gmail
+    iCloud,
+    Gmail,
+    Other,
+    Invalid
 };

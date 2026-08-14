@@ -188,15 +188,3 @@ QString LogViewerDialog::getLogLevelString(const LogLevel level)
         default:                    return "[UNKNOWN]";
     }
 }
-
-QString LogViewerDialog::getLogColor(const int level)
-{
-    switch (level) {
-        case 0:     return "#888888";
-        case 1:     return "#FFFFFF";
-        case 2:     return "#FFFF00";
-        case 3:     return "#FF0000";
-        case 4:     return "#FF00FF";
-        default:    return "#FFFFFF";
-    }
-}
