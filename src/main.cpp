@@ -55,7 +55,7 @@ int main(int argc, char *argv[])
         addAccountDialog->show();
         app.processEvents();
 */
-        auto *splash = new SplashScreenWidget(COURIERX_PRODUCT_NAME, COURIERX_VERSION_STRING);
+        auto *splash = new SplashScreenWidget();
         QObject::connect(splash, &SplashScreenWidget::quitRequested, []() { QApplication::quit(); });
         splash->show();
         app.processEvents();

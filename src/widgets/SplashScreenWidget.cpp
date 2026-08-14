@@ -10,21 +10,14 @@
 #include <QFont>
 
 #include "SplashScreenWidget.h"
+#include <config.h>
 
 
-SplashScreenWidget::SplashScreenWidget(const QString &appName,
-                                       const QString &companyName,
-                                       const QString &appVersion,
-                                       const QString &compileYear,
-                                       QWidget *parent)
-    : QWidget(parent),
-      m_appName(appName),
-      m_companyName(companyName),
-      m_appVersion(appVersion),
-      m_compileYear(compileYear)
+SplashScreenWidget::SplashScreenWidget(QWidget *parent)
+    : QWidget(parent)
 {
     setFixedSize(400, 300);
-    setWindowTitle(appName);
+    setWindowTitle(QString(COURIERX_PRODUCT_NAME));
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowMinMaxButtonsHint);
     setAttribute(Qt::WA_TranslucentBackground, true);
 
@@ -79,7 +72,7 @@ void SplashScreenWidget::buildTitleBar()
     m_titleBarLayout->setContentsMargins(10, 0, 0, 0);
     m_titleBarLayout->setSpacing(0);
 
-    m_applicationName = new QLabel(m_appName, this);
+    m_applicationName = new QLabel(QString(COURIERX_PRODUCT_NAME), this);
     QFont nameFont = m_applicationName->font();
     nameFont.setPointSize(14);
     nameFont.setWeight(QFont::DemiBold);
@@ -146,7 +139,7 @@ void SplashScreenWidget::buildCentralLayout()
     m_logo->setAlignment(Qt::AlignCenter);
     m_contentLayout->addWidget(m_logo);
 
-    m_copyright = new QLabel(QString(u8"© " + m_compileYear + " " + m_companyName), this);
+    m_copyright = new QLabel(QString(u8"© " + QString(COURIERX_COMPILE_YEAR_STRING) + " " + QString(COURIERX_COMPANY_NAME)), this);
     m_copyright->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
     QFont copyrightFont = m_copyright->font();
     copyrightFont.setPointSize(11);
@@ -169,7 +162,7 @@ void SplashScreenWidget::buildStatusBar()
 
     m_statusBarLayout->addStretch(1);
 
-    m_version = new QLabel(m_appVersion, this);
+    m_version = new QLabel(QString(COURIERX_VERSION_STRING), this);
     m_version->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     m_version->setStyleSheet("color: #6d6d73;");
     m_statusBarLayout->addWidget(m_version);

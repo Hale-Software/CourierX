@@ -12,11 +12,7 @@ class SplashScreenWidget : public QWidget
 {
     Q_OBJECT
 public:
-    explicit SplashScreenWidget(const QString &appName,
-                                const QString &companyName,
-                                const QString &appVersion = "v0.0.0-dev",
-                                const QString &compileYear = "",
-                                QWidget *parent = nullptr);
+    explicit SplashScreenWidget(QWidget *parent = nullptr);
 
     void setStatusMessage(const QString &message);
 
@@ -31,10 +27,6 @@ private:
     void buildCentralLayout();
     void buildStatusBar();
 
-    QString m_appName;
-    QString m_companyName;
-    QString m_appVersion;
-    QString m_compileYear;
     QWidget *m_invisibleWidget = nullptr;
     QVBoxLayout *m_outerLayout = nullptr;
     QFrame *m_windowContainer = nullptr;
