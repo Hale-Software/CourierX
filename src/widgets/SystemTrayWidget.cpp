@@ -8,7 +8,7 @@ SystemTrayWidget::SystemTrayWidget(QWidget *parent)
     : QSystemTrayIcon(parent)
 {
     m_systemTrayIcon = new QSystemTrayIcon(this);
-    m_systemTrayIcon->setIcon(QIcon(":/icons/system-tray-white.png"));
+    m_systemTrayIcon->setIcon(QIcon(":/icons/icon-no-background-white.png"));
     m_systemTrayIcon->setToolTip(tr("CourierX"));
 
     createContextMenu();
@@ -59,7 +59,7 @@ void SystemTrayWidget::hasUnreadMailChanged(const bool hasUnreadMail) const
     if (hasUnreadMail) {
         m_systemTrayIcon->setIcon(QIcon(":/icons/system-tray-unread-white.png"));
     } else {
-        m_systemTrayIcon->setIcon(QIcon(":/icons/system-tray-white.png"));
+        m_systemTrayIcon->setIcon(QIcon(":/icons/icon-no-background-white.png"));
     }
 }
 
