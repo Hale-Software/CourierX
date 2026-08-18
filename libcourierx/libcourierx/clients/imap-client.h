@@ -91,9 +91,9 @@ signals:
     void connected();
     void loginSucceeded();
     void loginFailed(const QString &reason);
-    void messageListReady(const QVector<EmailMessage> &messages);
+    void messageListReady(const QVector<EmailMessage> &messages, int accountId, const QString &folder);
     void messageBodyReady(quint32 uid, const QString &plainTextBody, const QString &htmlBody, const QList<MimePart> &attachments);
-    void folderListReady(const QStringList &folders);
+    void folderListReady(const QStringList &folders, const QString &delimiter);
     void errorOccurred(const QString &message);
     void newMailArrived(int totalEmails);
     void newMailFetchFinished();
@@ -144,6 +144,29 @@ private slots:
 
 private:
     /**
+ ** @brief IMAP Client States
+*/
+    enum class State
+    {
+        Disconnected,
+        Connecting,
+        AwaitingGreeting,
+        LoggingIn,
+        Idle,
+        Selecting,
+        FetchingList,
+        FetchingBody,
+        SelectingForNewMail,
+        FetchingNewMail,
+        Idling,
+        FetchingFolders,
+        SettingFlags,
+        SelectingForDelete,
+        Deleting,
+        Expunging
+    };
+
+    /**
      *  @brief Connection Watchdog Time
      */
     static constexpr int kConnectTimeoutMs = 150000;
@@ -172,29 +195,6 @@ private:
      */
     static constexpr qint64 kMaxLiteralBytes = 32LL * 1024 * 1024;
     static constexpr qint64 kMaxLineBytes = 1LL * 1024 * 1024;
-
-    /**
-     * @brief IMAP Client States
-     */
-    enum class State
-    {
-        Disconnected,
-        Connecting,
-        AwaitingGreeting,
-        LoggingIn,
-        Idle,
-        Selecting,
-        FetchingList,
-        FetchingBody,
-        SelectingForNewMail,
-        FetchingNewMail,
-        Idling,
-        FetchingFolders,
-        SettingFlags,
-        SelectingForDelete,
-        Deleting,
-        Expunging
-    };
 
     static QString stateToString(State state);
 
@@ -353,6 +353,10 @@ private:
      */
     static bool hasImapControlChars(const QString &value);
 
+    QString unfoldHeaders(const QString &text);
+    QString decodeMimeHeaderWord(const QString &raw);
+    QDateTime parseImapDate(const QString &raw);
+
 
     QSslSocket m_socket;
     Account m_account;
@@ -367,7 +371,6 @@ private:
     int m_newMailLastUid = 0;
     int m_idleAccountId = -1;
     int m_listAccountId = -1;
-    int m_listFolder = -1;
     int m_pendingFlagAccountId = -1;
     int m_deleteStep = -1;
 
@@ -381,11 +384,13 @@ private:
     QString m_newMailFolder;
     QString m_idleFolder;
     QString m_pendingFlagFolder;
+    QString m_listFolder;
+    QString m_folderDelimiter;
 
     QByteArray m_buffer;
     QByteArray m_pendingLineText;
     QByteArray m_pendingLiteralPayload;
-    QStringList m_pendingFolders;
+    QStringList m_pendingFolders;\
 
     QVector<int> m_pendingLiteralLengths;
     qint64 m_currentLiteralTotalBytes = 0;

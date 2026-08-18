@@ -33,6 +33,8 @@
 #include "LogViewerDialog.h"
 #include "SystemTrayWidget.h"
 #include "SettingsDialog.h"
+#include "ImapTreeBuilder.h"
+//#include "FolderItemDelegate.h"
 
 
 class QListView;
@@ -103,8 +105,9 @@ private slots:
     void onSilentRefreshFailed(const QString &reason);
     void onAccountSaveFailed(const QString &reason);
     void onNewMailArrived(int count);
-    void onFolderListReady(const QStringList &folders);
+    void onFolderListReady(const QStringList &folders, const QString &delimiter);
     void onFolderTreeClicked(const QModelIndex &index);
+    void onMessageListReady(const QVector<EmailMessage> &messages, int accountId, const QString &folder);
 
 private:
     void initTitleBar();
@@ -138,6 +141,7 @@ private:
     EmailListModel *m_emailListModel = nullptr;
     QPropertyAnimation *m_emailFolderPaneAnimation = nullptr;
     const EmailMessage *m_selectedMessage = nullptr;
+    ImapTreeBuilder *m_imapTreeBuilder = nullptr;
 
     QPointer<AddAccountDialog> m_addAccountDialog;
     QPointer<LogViewerDialog> m_logViewerDialog;
@@ -152,5 +156,6 @@ private:
     int m_messageViewIndex = 0;
     bool m_emailFolderPaneCollapsed = false;
     int m_emailFolderPaneExpandedWidth = 200;
+    QString m_currentFolder = QStringLiteral("INBOX");
 
 };

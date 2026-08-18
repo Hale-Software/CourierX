@@ -1,0 +1,7 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <qresource prefix="/certs">
+        <file>test-cert.pem</file>
+        <file>test-key.pem</file>
+    </qresource>
+</RCC>

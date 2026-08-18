@@ -21,6 +21,14 @@ ImapClient::ImapClient(DatabaseManager *dbManager, QObject *parent)
     connect(&m_idleRefreshTimer, &QTimer::timeout, this, &ImapClient::onIdleRefreshTimer);
 }
 
+void ImapClient::sendCommand(const QString &command)
+{
+    m_currentTag = nextTag();
+    const QString line = m_currentTag + QLatin1Char(' ') + command + QStringLiteral("\r\n");
+    m_socket.write(line.toUtf8());
+    armWatchdog(kCommandTimeoutMs);
+}
+
 void ImapClient::armWatchdog(const int timeoutMs)
 {
     m_watchdogTimer.start(timeoutMs);
@@ -37,29 +45,10 @@ void ImapClient::onWatchdogTimeout()
     resetConnection(QStringLiteral("Timed out waiting for a respone from the server"));
 }
 
-QString ImapClient::stateToString(const State state)
-{
-    switch (state) {
-        case State::Disconnected:           return QStringLiteral("Disconnected");
-        case State::Connecting:             return QStringLiteral("Connecting");
-        case State::AwaitingGreeting:       return QStringLiteral("AwaitingGreeting");
-        case State::LoggingIn:              return QStringLiteral("LoggingIn");
-        case State::Idle:                   return QStringLiteral("Idle");
-        case State::FetchingFolders:        return QStringLiteral("FetchingFolderList");
-        case State::FetchingList:           return QStringLiteral("FetchingMessageList");
-        case State::FetchingNewMail:        return QStringLiteral("FetchingNewMail");
-        case State::FetchingBody:           return QStringLiteral("FetchingMessageBody");
-        case State::Selecting:              return QStringLiteral("SelectingMailbox");
-        case State::SelectingForNewMail:    return QStringLiteral("SelectingMailboxForNew Mail");
-        case State::Idling:                 return QStringLiteral("Idling");
-        default:                            return QStringLiteral("Unknown");
-    }
-    return QStringLiteral("Unknown");
-}
-
 void ImapClient::setState(const State newState)
 {
     m_state = newState;
+    qCDebug(logIMAP) << "IMAP Client state changed to " << stateToString(m_state);
     emit stateChanged(stateToString(newState));
 }
 
@@ -96,26 +85,10 @@ void ImapClient::resetConnection(const QString &reason)
     m_currentLiteralTotalBytes = 0;
     m_pendingMessages.clear();
     m_pendingFolders.clear();
+    m_folderDelimiter.clear();
     m_selectedExists = 0;
 
     emit errorOccurred(reason);
-}
-
-bool ImapClient::hasImapControlChars(const QString &value)
-{
-    for (const QChar &c : value) {
-        if (c == QLatin1Char('\r') || c == QLatin1Char('\n'))
-            return true;
-    }
-    return false;
-}
-
-QString ImapClient::imapQuoteString(const QString &value)
-{
-    QString escaped = value;
-    escaped.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
-    escaped.replace(QLatin1Char('"'), QStringLiteral("\\\""));
-    return QLatin1Char('"') + escaped + QLatin1Char('"');
 }
 
 void ImapClient::connectAndLogin(const Account &account)
@@ -136,9 +109,7 @@ void ImapClient::fetchNewMail(const int accountId, const QString &folderName)
     qCDebug(logIMAP) << "Fetching new mail for account " << accountId << " in folder " << folderName << "...";
 
     if (m_state != State::Idle) {
-        qCWarning(logIMAP) << "Failed to fetch new mail for account "
-                           << accountId << " in folder "
-                           << folderName << "IMAP client is busy.";
+        qCWarning(logIMAP) << "Failed to fetch new mail for account " << accountId << " in folder " << folderName << "IMAP client is busy.";
         emit errorOccurred("IMAP client busy");
         return;
     }
@@ -179,6 +150,8 @@ void ImapClient::fetchMessageList(int accountId, const QString &folder, int maxC
 
     m_requestedMaxCount = maxCount;
     m_selectedExists = 0;
+    m_listAccountId = accountId;
+    m_listFolder = folder;
     setState(State::Selecting);
     sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folder)));
 }
@@ -222,6 +195,7 @@ void ImapClient::fetchFolderList(const int accountId)
     }
 
     m_pendingFolders.clear();
+    m_folderDelimiter.clear();
     setState(State::FetchingFolders);
     sendCommand(QStringLiteral("LIST \"\" \"*\""));
 }
@@ -295,14 +269,6 @@ void ImapClient::onEncrypted()
 QString ImapClient::nextTag()
 {
     return QStringLiteral("A%1").arg(++m_tagCounter, 4, 10, QChar('0'));
-}
-
-void ImapClient::sendCommand(const QString &command)
-{
-    m_currentTag = nextTag();
-    const QString line = m_currentTag + QLatin1Char(' ') + command + QStringLiteral("\r\n");
-    m_socket.write(line.toUtf8());
-    armWatchdog(kCommandTimeoutMs);
 }
 
 void ImapClient::sendRawLine(const QString &line)
@@ -444,11 +410,6 @@ void ImapClient::processLine(const QByteArray &line, const QVector<QByteArray> &
         return;
     }
 
-    if (m_state == State::FetchingFolders) {
-        parseListLine(line);
-        return;
-    }
-
     if (line.startsWith("* ")) {
         if (m_state == State::FetchingList || m_state == State::FetchingNewMail) {
             parseFetchListLine(line, literals);
@@ -462,6 +423,8 @@ void ImapClient::processLine(const QByteArray &line, const QVector<QByteArray> &
             const auto m = existsRe.match(QString::fromLatin1(line));
             if (m.hasMatch())
                 m_selectedExists = m.captured(1).toLongLong();
+        } else if (m_state == State::FetchingFolders) {
+            parseListLine(line);
         }
         return;
     }
@@ -474,11 +437,44 @@ void ImapClient::processLine(const QByteArray &line, const QVector<QByteArray> &
 
 void ImapClient::parseListLine(const QByteArray &line)
 {
+    // Response shape (RFC 3501 §7.2.2): * LIST (flags) "delimiter" name
     static const QRegularExpression re(
-        QStringLiteral("^\\* LIST \\([^)]*\\)\\s+\"[^\"]*\"\\s+\"?([^\"\\r\\n]+)\"?"));
+        R"re((^\* LIST \(([\s\S]*)\)\s+(?:"([^"]+)"|NIL)\s+(?:"((?:[^"\\]|\\.)*)"|(.+))))re");
     const auto m = re.match(QString::fromUtf8(line));
-    if (m.hasMatch())
-        m_pendingFolders << m.captured(1);
+    if (!m.hasMatch()) {
+        qCWarning(logIMAP) << "Failed to parse LIST response line:" << QString::fromUtf8(line);
+        return;
+    }
+
+    const QString flags = m.captured(2);
+    const QString delimiter = m.captured(3);
+    QString mailboxName = m.captured(4);
+    if (mailboxName.isEmpty())
+        mailboxName = m.captured(5);
+
+    mailboxName.replace(QStringLiteral("\\\""), QStringLiteral("\""));
+    mailboxName.replace(QStringLiteral("\\\\"), QStringLiteral("\\"));
+
+    if (mailboxName.isEmpty()) {
+        qCWarning(logIMAP) << "LIST response matched but mailbox name was empty:" << QString::fromUtf8(line);
+        return;
+    }
+
+    if (flags.contains(QStringLiteral("\\Noselect")))
+        return;
+
+    // The delimiter is meant to be constant for the whole LIST response
+    // (RFC 3501 doesn't actually guarantee this per-line, but in practice
+    // every server sends the same one on every line) -- take the first
+    // non-empty one seen and stick with it rather than overwriting on
+    // every line, in case one line ever comes back NIL.
+    if (m_folderDelimiter.isEmpty() && !delimiter.isEmpty())
+        m_folderDelimiter = delimiter;
+
+    qCDebug(logIMAP) << "LIST response line:" << QString::fromUtf8(line)
+                      << "flags:" << flags << "delimiter:" << delimiter << "name:" << mailboxName;
+
+    m_pendingFolders << mailboxName;
 }
 
 void ImapClient::maybeResumeIdle()
@@ -498,6 +494,8 @@ void ImapClient::handleIdleUntagged(const QByteArray &line)
 
 void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
 {
+    qCDebug(logIMAP) << "Command complete:" << (ok ? "OK" : "NO") << QString::fromUtf8(statusLine);
+
     disarmWatchdog();
 
     switch (m_state) {
@@ -563,7 +561,7 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
                 result = result.mid(result.size() - m_requestedMaxCount);
             for (const auto &msg : result)
                 m_cache.insert(msg.uid, msg);
-            emit messageListReady(result);
+            emit messageListReady(result, m_listAccountId, m_listFolder);
             break;
         }
 
@@ -608,7 +606,7 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
 
         case State::FetchingFolders:
             setState(State::Idle);
-            emit folderListReady(m_pendingFolders);
+            emit folderListReady(m_pendingFolders, m_folderDelimiter);
             break;
 
         case State::SettingFlags:
@@ -664,132 +662,6 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
     if (m_state == State::Idle)
         maybeResumeIdle();
 }
-
-namespace {
-
-// RFC 2822 §2.2.3 header folding: a continuation line starts with a space
-// or tab and is logically part of the previous field's value. Long
-// Subject/From lines are folded like this in practice (Gmail does this
-// routinely), and without unfolding first, a field regex anchored on ^/$
-// only ever sees the first physical line.
-QString unfoldHeaders(const QString &text)
-{
-    static const QRegularExpression foldRe(QStringLiteral("\r\n[ \t]+"));
-    QString unfolded = text;
-    unfolded.replace(foldRe, QStringLiteral(" "));
-    return unfolded;
-}
-
-// Minimal RFC 2047 MIME "encoded-word" decoder for header values like
-// "=?UTF-8?B?SGVsbG8=?=" or "=?UTF-8?Q?Hello?=". Only handles UTF-8/ASCII
-// charsets (the overwhelming majority in practice) and does not attempt
-// to merge adjacent encoded-words the way a fully compliant decoder
-// would -- good enough for display, not a general MIME header parser.
-QString decodeMimeHeaderWord(const QString &raw)
-{
-    static const QRegularExpression wordRe(
-        QStringLiteral("=\\?([^?]+)\\?([bBqQ])\\?([^?]*)\\?="));
-
-    QString result = raw;
-    QRegularExpressionMatchIterator it = wordRe.globalMatch(raw);
-    // Replace matches back-to-front so earlier match offsets stay valid.
-    QVector<QRegularExpressionMatch> matches;
-    while (it.hasNext())
-        matches.push_back(it.next());
-
-    for (auto matchIt = matches.rbegin(); matchIt != matches.rend(); ++matchIt) {
-        const auto &m = *matchIt;
-        const QString encoding = m.captured(2).toUpper();
-        const QString payload = m.captured(3);
-        QByteArray decodedBytes;
-
-        if (encoding == QStringLiteral("B")) {
-            decodedBytes = QByteArray::fromBase64(payload.toUtf8());
-        } else { // "Q" (quoted-printable-ish, header variant: '_' means space)
-            QByteArray raw8 = payload.toUtf8();
-            for (int i = 0; i < raw8.size(); ++i) {
-                if (raw8[i] == '_') {
-                    decodedBytes += ' ';
-                } else if (raw8[i] == '=' && i + 2 < raw8.size()) {
-                    bool ok = false;
-                    const int byte = raw8.mid(i + 1, 2).toInt(&ok, 16);
-                    if (ok) {
-                        decodedBytes += static_cast<char>(byte);
-                        i += 2;
-                    } else {
-                        decodedBytes += raw8[i];
-                    }
-                } else {
-                    decodedBytes += raw8[i];
-                }
-            }
-        }
-
-        result.replace(m.capturedStart(), m.capturedLength(), QString::fromUtf8(decodedBytes));
-    }
-    return result;
-}
-
-// Qt::RFC2822Date parsing is stricter than what real mail servers actually
-// send, so QDateTime::fromString(..., Qt::RFC2822Date) rejects a fair
-// number of otherwise-legible Date headers and leaves date_received null.
-// Three deviations account for most real-world failures:
-//   - a trailing parenthetical zone comment, e.g. "+0000 (UTC)"
-//   - a named zone abbreviation instead of a numeric offset, e.g. "EST"
-//   - a missing seconds field, e.g. "10:15" instead of "10:15:00"
-// Normalize those and retry rather than giving up on the first failure.
-QDateTime parseImapDate(const QString &raw)
-{
-    static const QRegularExpression trailingComment(QStringLiteral("\\s*\\([^)]*\\)\\s*$"));
-    static const QRegularExpression timeNoSecondsRe(QStringLiteral("\\b(\\d{1,2}:\\d{2})\\b(?!:)"));
-    static const QMap<QString, QString> namedZones = {
-        {QStringLiteral("UT"),  QStringLiteral("+0000")},
-        {QStringLiteral("GMT"), QStringLiteral("+0000")},
-        {QStringLiteral("UTC"), QStringLiteral("+0000")},
-        {QStringLiteral("EST"), QStringLiteral("-0500")},
-        {QStringLiteral("EDT"), QStringLiteral("-0400")},
-        {QStringLiteral("CST"), QStringLiteral("-0600")},
-        {QStringLiteral("CDT"), QStringLiteral("-0500")},
-        {QStringLiteral("MST"), QStringLiteral("-0700")},
-        {QStringLiteral("MDT"), QStringLiteral("-0600")},
-        {QStringLiteral("PST"), QStringLiteral("-0800")},
-        {QStringLiteral("PDT"), QStringLiteral("-0700")},
-    };
-
-    QString base = raw.trimmed();
-    base.remove(trailingComment);
-    base = base.simplified();
-
-    QVector<QString> candidates;
-    candidates << base;
-
-    for (auto it = namedZones.constBegin(); it != namedZones.constEnd(); ++it) {
-        if (base.endsWith(it.key()))
-            candidates << (base.chopped(it.key().size()) + it.value()).simplified();
-    }
-
-    // For every candidate gathered so far, also try a version with ":00"
-    // seconds inserted, in case both problems are present at once.
-    const int existingCount = candidates.size();
-    for (int i = 0; i < existingCount; ++i) {
-        const auto m = timeNoSecondsRe.match(candidates.at(i));
-        if (m.hasMatch()) {
-            QString withSeconds = candidates.at(i);
-            withSeconds.insert(m.capturedEnd(1), QStringLiteral(":00"));
-            candidates << withSeconds;
-        }
-    }
-
-    for (const QString &candidate : std::as_const(candidates)) {
-        const QDateTime dt = QDateTime::fromString(candidate, Qt::RFC2822Date);
-        if (dt.isValid())
-            return dt;
-    }
-
-    return QDateTime();
-}
-
-} // namespace
 
 void ImapClient::parseFetchListLine(const QByteArray &line, const QVector<QByteArray> &literals)
 {
@@ -971,3 +843,163 @@ void ImapClient::deleteMessage(const int accountId, const QString &folderName, c
     setState(State::SelectingForDelete);
     sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folderName)));
 }
+
+QString ImapClient::stateToString(const State state)
+{
+    switch (state) {
+        case State::Disconnected:           return QStringLiteral("Disconnected");
+        case State::Connecting:             return QStringLiteral("Connecting");
+        case State::AwaitingGreeting:       return QStringLiteral("AwaitingGreeting");
+        case State::LoggingIn:              return QStringLiteral("LoggingIn");
+        case State::Idle:                   return QStringLiteral("Idle");
+        case State::FetchingFolders:        return QStringLiteral("FetchingFolderList");
+        case State::FetchingList:           return QStringLiteral("FetchingMessageList");
+        case State::FetchingNewMail:        return QStringLiteral("FetchingNewMail");
+        case State::FetchingBody:           return QStringLiteral("FetchingMessageBody");
+        case State::Selecting:              return QStringLiteral("SelectingMailbox");
+        case State::SelectingForNewMail:    return QStringLiteral("SelectingMailboxForNew Mail");
+        case State::Idling:                 return QStringLiteral("Idling");
+        default:                            return QStringLiteral("Unknown");
+    }
+    return QStringLiteral("Unknown");
+}
+
+bool ImapClient::hasImapControlChars(const QString &value)
+{
+    for (const QChar &c : value) {
+        if (c == QLatin1Char('\r') || c == QLatin1Char('\n'))
+            return true;
+    }
+    return false;
+}
+
+QString ImapClient::imapQuoteString(const QString &value)
+{
+    QString escaped = value;
+    escaped.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
+    escaped.replace(QLatin1Char('"'), QStringLiteral("\\\""));
+    return QLatin1Char('"') + escaped + QLatin1Char('"');
+}
+
+// RFC 2822 §2.2.3 header folding: a continuation line starts with a space
+// or tab and is logically part of the previous field's value. Long
+// Subject/From lines are folded like this in practice (Gmail does this
+// routinely), and without unfolding first, a field regex anchored on ^/$
+// only ever sees the first physical line.
+QString ImapClient::unfoldHeaders(const QString &text)
+{
+    static const QRegularExpression foldRe(QStringLiteral("\r\n[ \t]+"));
+    QString unfolded = text;
+    unfolded.replace(foldRe, QStringLiteral(" "));
+    return unfolded;
+}
+
+// Minimal RFC 2047 MIME "encoded-word" decoder for header values like
+// "=?UTF-8?B?SGVsbG8=?=" or "=?UTF-8?Q?Hello?=". Only handles UTF-8/ASCII
+// charsets (the overwhelming majority in practice) and does not attempt
+// to merge adjacent encoded-words the way a fully compliant decoder
+// would -- good enough for display, not a general MIME header parser.
+QString ImapClient::decodeMimeHeaderWord(const QString &raw)
+{
+    static const QRegularExpression wordRe(
+        QStringLiteral("=\\?([^?]+)\\?([bBqQ])\\?([^?]*)\\?="));
+
+    QString result = raw;
+    QRegularExpressionMatchIterator it = wordRe.globalMatch(raw);
+    // Replace matches back-to-front so earlier match offsets stay valid.
+    QVector<QRegularExpressionMatch> matches;
+    while (it.hasNext())
+        matches.push_back(it.next());
+
+    for (auto matchIt = matches.rbegin(); matchIt != matches.rend(); ++matchIt) {
+        const auto &m = *matchIt;
+        const QString encoding = m.captured(2).toUpper();
+        const QString payload = m.captured(3);
+        QByteArray decodedBytes;
+
+        if (encoding == QStringLiteral("B")) {
+            decodedBytes = QByteArray::fromBase64(payload.toUtf8());
+        } else { // "Q" (quoted-printable-ish, header variant: '_' means space)
+            QByteArray raw8 = payload.toUtf8();
+            for (int i = 0; i < raw8.size(); ++i) {
+                if (raw8[i] == '_') {
+                    decodedBytes += ' ';
+                } else if (raw8[i] == '=' && i + 2 < raw8.size()) {
+                    bool ok = false;
+                    const int byte = raw8.mid(i + 1, 2).toInt(&ok, 16);
+                    if (ok) {
+                        decodedBytes += static_cast<char>(byte);
+                        i += 2;
+                    } else {
+                        decodedBytes += raw8[i];
+                    }
+                } else {
+                    decodedBytes += raw8[i];
+                }
+            }
+        }
+
+        result.replace(m.capturedStart(), m.capturedLength(), QString::fromUtf8(decodedBytes));
+    }
+    return result;
+}
+
+// Qt::RFC2822Date parsing is stricter than what real mail servers actually
+// send, so QDateTime::fromString(..., Qt::RFC2822Date) rejects a fair
+// number of otherwise-legible Date headers and leaves date_received null.
+// Three deviations account for most real-world failures:
+//   - a trailing parenthetical zone comment, e.g. "+0000 (UTC)"
+//   - a named zone abbreviation instead of a numeric offset, e.g. "EST"
+//   - a missing seconds field, e.g. "10:15" instead of "10:15:00"
+// Normalize those and retry rather than giving up on the first failure.
+QDateTime ImapClient::parseImapDate(const QString &raw)
+{
+    static const QRegularExpression trailingComment(QStringLiteral("\\s*\\([^)]*\\)\\s*$"));
+    static const QRegularExpression timeNoSecondsRe(QStringLiteral("\\b(\\d{1,2}:\\d{2})\\b(?!:)"));
+    static const QMap<QString, QString> namedZones = {
+        {QStringLiteral("UT"),  QStringLiteral("+0000")},
+        {QStringLiteral("GMT"), QStringLiteral("+0000")},
+        {QStringLiteral("UTC"), QStringLiteral("+0000")},
+        {QStringLiteral("EST"), QStringLiteral("-0500")},
+        {QStringLiteral("EDT"), QStringLiteral("-0400")},
+        {QStringLiteral("CST"), QStringLiteral("-0600")},
+        {QStringLiteral("CDT"), QStringLiteral("-0500")},
+        {QStringLiteral("MST"), QStringLiteral("-0700")},
+        {QStringLiteral("MDT"), QStringLiteral("-0600")},
+        {QStringLiteral("PST"), QStringLiteral("-0800")},
+        {QStringLiteral("PDT"), QStringLiteral("-0700")},
+    };
+
+    QString base = raw.trimmed();
+    base.remove(trailingComment);
+    base = base.simplified();
+
+    QVector<QString> candidates;
+    candidates << base;
+
+    for (auto it = namedZones.constBegin(); it != namedZones.constEnd(); ++it) {
+        if (base.endsWith(it.key()))
+            candidates << (base.chopped(it.key().size()) + it.value()).simplified();
+    }
+
+    // For every candidate gathered so far, also try a version with ":00"
+    // seconds inserted, in case both problems are present at once.
+    const int existingCount = candidates.size();
+    for (int i = 0; i < existingCount; ++i) {
+        const auto m = timeNoSecondsRe.match(candidates.at(i));
+        if (m.hasMatch()) {
+            QString withSeconds = candidates.at(i);
+            withSeconds.insert(m.capturedEnd(1), QStringLiteral(":00"));
+            candidates << withSeconds;
+        }
+    }
+
+    for (const QString &candidate : std::as_const(candidates)) {
+        const QDateTime dt = QDateTime::fromString(candidate, Qt::RFC2822Date);
+        if (dt.isValid())
+            return dt;
+    }
+
+    return QDateTime();
+}
+

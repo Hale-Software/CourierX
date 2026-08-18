@@ -50,6 +50,8 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     initStatusBar();
     initImapClient();
 
+    //m_imapTreeBuilder = new ImapTreeBuilder();
+
     connect(m_databaseManager, &DatabaseManager::databaseUpdated, this, &MainWindow::refreshEmailList);
 
     ui->emailListView->setModel(m_emailListModel);
@@ -74,20 +76,35 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
         // Optimistic local update so the UI responds immediately; IMAP
         // confirmation reconciles it if the server rejects the STORE.
         const bool currentlyFlagged = /* look up from m_emailListModel if you add a helper, or just always "add" */ false;
-        m_databaseManager->markEmailFlagged(m_account.id, QStringLiteral("INBOX"), static_cast<int>(uid), true);
-        m_imapClient->setMessageFlag(m_account.id, QStringLiteral("INBOX"), uid, QStringLiteral("\\Flagged"), true);
+        m_databaseManager->markEmailFlagged(m_account.id, m_currentFolder, static_cast<int>(uid), true);
+        m_imapClient->setMessageFlag(m_account.id, m_currentFolder, uid, QStringLiteral("\\Flagged"), true);
     });
     connect(mailDelegate, &MailListItemDelegate::deleteRequested, this, [this](quint32 uid) {
         qCDebug(logCore) << "Delete requested for UID " << uid;
-        m_imapClient->deleteMessage(m_account.id, QStringLiteral("INBOX"), uid);
+        m_imapClient->deleteMessage(m_account.id, m_currentFolder, uid);
     });
 
     ui->emailFolderTreeView->setMaximumWidth(m_emailFolderPaneExpandedWidth);
+    //ui->emailFolderTreeView->setModel(m_imapTreeBuilder->getModel());
     connect(ui->emailFolderViewToggleButton, &QPushButton::clicked, this, &MainWindow::onEmailFolderPaneToggleClicked);
 
     m_mailFolderModel = new MailFolderModel(this);
     ui->emailFolderTreeView->setModel(m_mailFolderModel);
     ui->emailFolderTreeView->setHeaderHidden(true);
+    ui->emailFolderTreeView->setIndentation(14);
+    ui->emailFolderTreeView->setAnimated(true);
+    ui->emailFolderTreeView->setRootIsDecorated(true);
+    ui->emailFolderTreeView->expandToDepth(0);
+    ui->emailFolderTreeView->setUniformRowHeights(true);
+    ui->emailFolderTreeView->setIconSize(QSize(16, 16));
+    ui->emailFolderTreeView->setStyleSheet(R"(
+        QTreeView::branch:has-siblings:!adjoins-item {
+            border-image: none;
+            image: none;
+        }
+        QTreeView { outline: 0; }
+    )");
+    //ui->emailFolderTreeView->setItemDelegate(new FolderItemDelegate(this));
     connect(ui->emailFolderTreeView, &QAbstractItemView::clicked, this, &MainWindow::onFolderTreeClicked);
 
     m_messageView = new MessageView(this);
@@ -144,7 +161,7 @@ void MainWindow::quitRequested()
 
 void MainWindow::refreshEmailList()
 {
-    m_emailListModel->loadFolder(m_account.id, QStringLiteral("INBOX"));
+    m_emailListModel->loadFolder(m_account.id, m_currentFolder);
 }
 
 void MainWindow::systemTrayClicked() {}
@@ -208,7 +225,7 @@ void MainWindow::onLoginSucceeded()
     if (m_account.id <= 0)
         m_account.id = m_databaseManager->findAccountId(m_account.emailAddress);
 
-    m_emailListModel->loadFolder(m_account.id, QStringLiteral("INBOX"));
+    m_emailListModel->loadFolder(m_account.id, m_currentFolder);
     //m_imapClient->fetchNewMail(m_account.id, QStringLiteral("INBOX"));
     //m_imapClient->fetchFolderList(m_account.id);
     //m_imapClient->fetchMessageList(m_account.id, QStringLiteral("INBOX"), 50);
@@ -247,7 +264,7 @@ void MainWindow::onMessageSelected(const QModelIndex &index)
     renderSelectedMessage();
 
     if (!message.seen)
-        m_databaseManager->markEmailRead(m_account.id, QStringLiteral("INBOX"), static_cast<int>(uid));
+        m_databaseManager->markEmailRead(m_account.id, m_currentFolder, static_cast<int>(uid));
 }
 
 void MainWindow::onMessageBodyReady(quint32 uid, const QString &plainTextBody, const QString &htmlBody, const QList<MimePart> &attachments)
@@ -318,7 +335,7 @@ void MainWindow::onSavedAccountLoaded(const Account &account)
 {
     qCDebug(logCore) << "Loaded saved account: " << account.emailAddress << " (" << account.imapHost << ")";
     m_account = account;
-    m_emailListModel->loadFolder(account.id, "INBOX");
+    m_emailListModel->loadFolder(account.id, m_currentFolder);
 
     if (m_account.provider == MailProvider::Gmail) {
         qCDebug(logCore) << "Saved account is Gmail; Refreshing OAuth token...";
@@ -434,18 +451,49 @@ void MainWindow::onNewMailArrived(int count)
     m_systemTrayWidget->showNotification(note);
 }
 
-void MainWindow::onFolderListReady(const QStringList &folders)
+void MainWindow::onFolderListReady(const QStringList &folders, const QString &delimiter)
 {
-    m_mailFolderModel->setAccount(m_account.emailAddress, folders);
+    qCDebug(logCore) << "Loaded folder list: " << folders.count() << " folders";
+    m_mailFolderModel->setAccount(m_account.emailAddress, folders, delimiter);
+    //for (const QString &folder : folders) {
+    //    m_imapTreeBuilder->addImapResponse(folder);
+    //}
     ui->emailFolderTreeView->expandAll();
 }
 
 void MainWindow::onFolderTreeClicked(const QModelIndex &index)
 {
-    const QString folder = index.data(Qt::UserRole + 1).toString();
+    const QString folder = index.data(MailFolderModel::FullPathRole).toString();
     if (folder.isEmpty())
         return;
+    m_currentFolder = folder;   // NEW
     m_imapClient->fetchMessageList(m_account.id, folder, 50);
+}
+
+void MainWindow::onMessageListReady(const QVector<EmailMessage> &messages, int accountId, const QString &folder)
+{
+    QList<EmailRecord> records;
+    records.reserve(messages.size());
+    for (const EmailMessage &msg : messages) {
+        EmailRecord record;
+        record.accountId = accountId;
+        record.folderName = folder;
+        record.imapUid = static_cast<int>(msg.uid);
+        record.sender = msg.from;
+        record.subject = msg.subject;
+        record.snippet = msg.snippet;
+        record.dateReceived = msg.date;
+        record.isRead = msg.seen;
+        records.append(record);
+    }
+    m_databaseManager->insertEmails(records);
+
+    // Only refresh the visible list if the user hasn't already clicked
+    // to a different folder while this fetch was in flight -- otherwise
+    // a slow response for a folder they've since navigated away from
+    // would yank the list back out from under them.
+    if (accountId == m_account.id && folder == m_currentFolder)
+        m_emailListModel->loadFolder(accountId, folder);
 }
 
 void MainWindow::initTitleBar()
@@ -522,7 +570,7 @@ void MainWindow::initToolBar()
     });
 
     connect(m_mainToolBar, &MainToolBar::fetchNewMailInFolderRequested, this, [this]() {
-        m_imapClient->fetchNewMail(m_account.id, QStringLiteral("INBOX"));
+        m_imapClient->fetchNewMail(m_account.id, m_currentFolder);
     });
 
     connect(m_mainToolBar, &MainToolBar::fetchFolderListRequested, this, [this]() {
@@ -530,7 +578,7 @@ void MainWindow::initToolBar()
     });
 
     connect(m_mainToolBar, &MainToolBar::enterIdleModeRequested, this, [this]() {
-        m_imapClient->enterIdleState(m_account.id, QStringLiteral("INBOX"));
+        m_imapClient->enterIdleState(m_account.id, m_currentFolder);
     });
 
     connect(m_mainToolBar, &MainToolBar::exitIdleModeRequested, this, [this]() {
@@ -586,6 +634,7 @@ void MainWindow::initImapClient()
     connect(m_imapClient, &ImapClient::newMailArrived, this, &MainWindow::onNewMailArrived);
     connect(m_imapClient, &ImapClient::folderListReady, this, &MainWindow::onFolderListReady);
     connect(m_imapClient, &ImapClient::stateChanged, m_statusBar, &StatusBar::setConnectionStatus);
+    connect(m_imapClient, &ImapClient::messageListReady, this, &MainWindow::onMessageListReady);
     //connect(m_imapClient, &ImapClient::fetchProgress, m_statusBar, &StatusBar::setProgress);
     connect(m_imapClient, &ImapClient::newMailFetchFinished, this, [this]() {
         //m_imapClient->fetchFolderList(m_account.id);
@@ -606,7 +655,7 @@ void MainWindow::initImapClient()
             return;
         }
 
-        m_databaseManager->deleteEmail(m_account.id, QStringLiteral("INBOX"), static_cast<int>(uid));
+        m_databaseManager->deleteEmail(m_account.id, m_currentFolder, static_cast<int>(uid));
 
         if (uid == m_selectedUid) {
             m_selectedUid = 0;
