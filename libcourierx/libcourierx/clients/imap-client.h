@@ -121,7 +121,8 @@ signals:
 
 private slots:
     /**
-     *
+     * Server sends an untagged greeting ("* OK ...") once the TLS
+     * handshake completes; wait for it before logging in.
      */
     void onEncrypted();
 
@@ -196,6 +197,13 @@ private:
     static constexpr qint64 kMaxLiteralBytes = 32LL * 1024 * 1024;
     static constexpr qint64 kMaxLineBytes = 1LL * 1024 * 1024;
 
+    /**
+     *
+     * @param ok
+     * @param statusLine
+     */
+    void handleCommandComplete(bool ok, const QByteArray &statusLine);
+
     static QString stateToString(State state);
 
     /**
@@ -265,13 +273,6 @@ private:
      * @param line
      */
     void parseListLine(const QByteArray &line);
-
-    /**
-     *
-     * @param ok
-     * @param statusLine
-     */
-    void handleCommandComplete(bool ok, const QByteArray &statusLine);
 
     /**
      *
@@ -353,9 +354,44 @@ private:
      */
     static bool hasImapControlChars(const QString &value);
 
-    QString unfoldHeaders(const QString &text);
-    QString decodeMimeHeaderWord(const QString &raw);
-    QDateTime parseImapDate(const QString &raw);
+    /**
+     * RFC 2822 §2.2.3 header folding: a continuation line starts with a space
+     * or tab and is logically part of the previous field's value. Long
+     * Subject/From lines are folded like this in practice (Gmail does this
+     * routinely), and without unfolding first, a field regex anchored on ^/$
+     * only ever sees the first physical line.
+     *
+     * @param text
+     * @return
+     */
+    static QString unfoldHeaders(const QString &text);
+
+    /**
+     * Minimal RFC 2047 MIME "encoded-word" decoder for header values like
+     * "=?UTF-8?B?SGVsbG=?=" or "=?UTF-8?Q?Hello?=". Only handles UTF-8/ASCII
+     * charsets (the overwhelming majority in practice) and does not attempt
+     * to merge adjacent encoded-words the way a fully compliant decoder
+     * would -- good enough for display, not a general MIME header parser.
+     *
+     * @param raw
+     * @return
+     */
+    static QString decodeMimeHeaderWord(const QString &raw);
+
+    /**
+     * Qt::RFC2822Date parsing is stricter than what real mail servers actually
+     * send, so QDateTime::fromString(..., Qt::RFC2822Date) rejects a fair
+     * number of otherwise-legible Date headers and leaves date_received null.
+     * Three deviations account for most real-world failures:
+     * 1. a trailing parenthetical zone comment, e.g. "+0000 (UTC)"
+     * 2. a named zone abbreviation instead of a numeric offset, e.g. "EST"
+     * 3. a missing seconds field, e.g. "10:15" instead of "10:15:00"
+     * Normalize those and retry rather than giving up on the first failure.
+     *
+     *  @param raw
+     *  @return
+     */
+    static QDateTime parseImapDate(const QString &raw);
 
 
     QSslSocket m_socket;

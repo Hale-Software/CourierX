@@ -21,76 +21,6 @@ ImapClient::ImapClient(DatabaseManager *dbManager, QObject *parent)
     connect(&m_idleRefreshTimer, &QTimer::timeout, this, &ImapClient::onIdleRefreshTimer);
 }
 
-void ImapClient::sendCommand(const QString &command)
-{
-    m_currentTag = nextTag();
-    const QString line = m_currentTag + QLatin1Char(' ') + command + QStringLiteral("\r\n");
-    m_socket.write(line.toUtf8());
-    armWatchdog(kCommandTimeoutMs);
-}
-
-void ImapClient::armWatchdog(const int timeoutMs)
-{
-    m_watchdogTimer.start(timeoutMs);
-}
-
-void ImapClient::disarmWatchdog()
-{
-    m_watchdogTimer.stop();
-}
-
-void ImapClient::onWatchdogTimeout()
-{
-    qCWarning(logIMAP) << "IMAP operation timed out in state" << stateToString(m_state);
-    resetConnection(QStringLiteral("Timed out waiting for a respone from the server"));
-}
-
-void ImapClient::setState(const State newState)
-{
-    m_state = newState;
-    qCDebug(logIMAP) << "IMAP Client state changed to " << stateToString(m_state);
-    emit stateChanged(stateToString(newState));
-}
-
-void ImapClient::onIdleRefreshTimer()
-{
-    if (!m_isIdling)
-        return;
-
-    qCDebug(logIMAP) << "Proactively refreshing IDLE before the servers idle timeout";
-    exitIdleState();
-}
-
-void ImapClient::resetConnection(const QString &reason)
-{
-    disarmWatchdog();
-    m_idleRefreshTimer.stop();
-
-    m_socket.abort();
-
-    setState(State::Disconnected);
-    m_isIdling = false;
-    m_idleModeEnabled = false;
-    m_idleAccountId = -1;
-    m_idleFolder.clear();
-    m_pendingIdleAction = nullptr;
-    m_idleRefreshPending = false;
-
-    m_buffer.clear();
-    m_pendingLineText.clear();
-    m_pendingLiteralPayload.clear();
-    m_pendingLiteralLengths.clear();
-    m_literalBytesRemaining = 0;
-    m_pendingLiteralTotalBytes = 0;
-    m_currentLiteralTotalBytes = 0;
-    m_pendingMessages.clear();
-    m_pendingFolders.clear();
-    m_folderDelimiter.clear();
-    m_selectedExists = 0;
-
-    emit errorOccurred(reason);
-}
-
 void ImapClient::connectAndLogin(const Account &account)
 {
     qCDebug(logIMAP) << "Connecting to IMAP server " << account.imapHost << account.imapPort << "...";
@@ -257,47 +187,65 @@ void ImapClient::disconnectFromHost()
     }
 }
 
+void ImapClient::setMessageFlag(const int accountId, const QString &folderName, const quint32 uid, const QString &flag, const bool add)
+{
+    qCDebug(logIMAP) << "Setting flag " << flag << " on UID " << uid << " (add=" << add << ")...";
+
+    if (m_isIdling) {
+        m_pendingIdleAction = [this, accountId, folderName, uid, flag, add]() {
+            setMessageFlag(accountId, folderName, uid, flag, add);
+        };
+        exitIdleState();
+        return;
+    }
+    if (m_state != State::Idle) {
+        qCWarning(logIMAP) << "IMAP client busy";
+        emit errorOccurred(QStringLiteral("IMAP client busy"));
+        return;
+    }
+    if (hasImapControlChars(folderName)) {
+        emit errorOccurred(QStringLiteral("Invalid folder name"));
+        return;
+    }
+
+    m_pendingFlagAccountId = accountId;
+    m_pendingFlagFolder = folderName;
+    m_pendingFlagUid = uid;
+
+    // Flag changes require the target mailbox to be SELECTed first --
+    // reuse the existing Selecting-adjacent flow rather than assuming
+    // the caller already has the right folder open, since IDLE may have
+    // left a different mailbox selected.
+    setState(State::SettingFlags);
+    sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folderName)));
+}
+
+void ImapClient::deleteMessage(const int accountId, const QString &folderName, const quint32 uid)
+{
+    qCDebug(logIMAP) << "Deleting UID " << uid << " in folder " << folderName << "...";
+
+    if (m_isIdling) {
+        m_pendingIdleAction = [this, accountId, folderName, uid]() { deleteMessage(accountId, folderName, uid); };
+        exitIdleState();
+        return;
+    }
+    if (m_state != State::Idle) {
+        qCWarning(logIMAP) << "IMAP client busy";
+        emit errorOccurred(QStringLiteral("IMAP client busy"));
+        return;
+    }
+
+    m_pendingDeleteUid = uid;
+    m_deleteStep = 0; // 0 = need SELECT, 1 = need STORE, 2 = need EXPUNGE
+    setState(State::SelectingForDelete);
+    sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folderName)));
+}
+
 void ImapClient::onEncrypted()
 {
-    // Server sends an untagged greeting ("* OK ...") once the TLS
-    // handshake completes; wait for it before logging in.
     setState(State::AwaitingGreeting);
     armWatchdog(kCommandTimeoutMs);
     emit connected();
-}
-
-QString ImapClient::nextTag()
-{
-    return QStringLiteral("A%1").arg(++m_tagCounter, 4, 10, QChar('0'));
-}
-
-void ImapClient::sendRawLine(const QString &line)
-{
-    m_socket.write((line + QStringLiteral("\r\n")).toUtf8());
-}
-
-void ImapClient::beginLogin()
-{
-    qCDebug(logIMAP) << "Logging in to IMAP server...";
-
-    if (m_account.provider == MailProvider::Gmail) {
-        const QByteArray token = OAuthUtils::buildXOAuth2Token(m_account.emailAddress, m_account.oauthAccessToken);
-        m_currentTag = nextTag();
-        // SASL-IR: append the initial response directly to AUTHENTICATE so
-        // this is normally a single round trip; we still handle "+"
-        // continuations above in case the server asks for one anyway
-        // (e.g. to report an error as a base64 JSON blob).
-        sendRawLine(m_currentTag + QStringLiteral(" AUTHENTICATE XOAUTH2 ") + QString::fromLatin1(token));
-        armWatchdog(kCommandTimeoutMs);
-    } else {
-        if (hasImapControlChars(m_account.emailAddress) || hasImapControlChars(m_account.appSpecificPassword)) {
-            qCWarning(logIMAP) << "Refusing to log in: credentials contain CR/LF";
-            setState(State::Idle);
-            emit loginFailed(QStringLiteral("Invalid credentials"));
-            return;
-        }
-        sendCommand(QStringLiteral("LOGIN %1 %2").arg(imapQuoteString(m_account.emailAddress), imapQuoteString(m_account.appSpecificPassword)));
-    }
 }
 
 void ImapClient::onReadyRead()
@@ -306,190 +254,28 @@ void ImapClient::onReadyRead()
     processBuffer();
 }
 
-void ImapClient::processBuffer()
+void ImapClient::onSslErrors(const QList<QSslError> &errors)
 {
-    for (;;) {
-        if (m_literalBytesRemaining > 0) {
-            const int take = qMin(m_literalBytesRemaining, m_buffer.size());
-            if (take == 0)
-                return;
-            m_pendingLiteralPayload += m_buffer.left(take);
-            m_buffer.remove(0, take);
-            m_literalBytesRemaining -= take;
+    QStringList messages;
+    for (const auto &e : errors)
+        messages << e.errorString();
 
-            if (m_currentLiteralTotalBytes > 0) {
-                const qint64 received = m_currentLiteralTotalBytes - m_literalBytesRemaining;
-                emit downloadProgress(received, m_currentLiteralTotalBytes);
-            }
-
-            if (m_literalBytesRemaining > 0)
-                return;
-            m_currentLiteralTotalBytes = 0;
-            continue;
-        }
-
-        const int idx = m_buffer.indexOf("\r\n");
-        if (idx == -1) {
-            if (m_buffer.size() > kMaxLineBytes) {
-                resetConnection(QStringLiteral("Server sent an unterminated line exceeding %1 bytes").arg(kMaxLineBytes));
-            }
-            return;
-        }
-
-        const QByteArray segment = m_buffer.left(idx);
-        m_buffer.remove(0, idx + 2);
-
-        static const QRegularExpression literalRe(QStringLiteral("\\{(\\d+)\\+?\\}$"));
-        const auto match = literalRe.match(QString::fromLatin1(segment));
-        if (match.hasMatch()) {
-            const qint64 literalLen = match.captured(1).toLongLong();
-            m_pendingLiteralTotalBytes += literalLen;
-            if (literalLen > kMaxLiteralBytes || m_pendingLiteralTotalBytes > kMaxLiteralBytes) {
-                resetConnection(QStringLiteral("Server announced an oversized literal (%1 bytes)")
-                                     .arg(literalLen));
-                return;
-            }
-            m_pendingLineText += segment;
-            m_literalBytesRemaining = static_cast<int>(literalLen);
-            m_currentLiteralTotalBytes = literalLen;
-            m_pendingLiteralLengths.push_back(m_literalBytesRemaining);
-            continue;
-        }
-
-        m_pendingLineText += segment;
-        const QByteArray text = m_pendingLineText;
-
-        // Split the concatenated literal payload back into per-literal
-        // chunks using the lengths recorded as each {N} marker was seen.
-        QVector<QByteArray> literals;
-        int offset = 0;
-        for (int len : std::as_const(m_pendingLiteralLengths)) {
-            literals.push_back(m_pendingLiteralPayload.mid(offset, len));
-            offset += len;
-        }
-
-        m_pendingLineText.clear();
-        m_pendingLiteralPayload.clear();
-        m_pendingLiteralLengths.clear();
-        m_pendingLiteralTotalBytes = 0;
-        processLine(text, literals);
-    }
+    // Treat every reported TLS error as fatal for this connection rather
+    // than just logging it. Without an explicit abort() here, QSslSocket
+    // can proceed with the handshake anyway in some configurations --
+    // which would silently accept e.g. an expired or self-signed cert and
+    // open the door to a MITM. A "trust this certificate anyway" flow
+    // should be an explicit, user-driven opt-in elsewhere, not implied by
+    // merely not crashing on this signal.
+    resetConnection(QStringLiteral("TLS error: %1").arg(messages.join(QStringLiteral("; "))));
 }
 
-void ImapClient::processLine(const QByteArray &line, const QVector<QByteArray> &literals)
+void ImapClient::onSocketError(QAbstractSocket::SocketError)
 {
-    if (m_state == State::AwaitingGreeting && line.startsWith("* OK")) {
-        setState(State::LoggingIn);
-        beginLogin();
-        return;
-    }
+    if (m_state == State::Disconnected)
+        return; // already torn down via resetConnection() or a deliberate disconnectFromHost()
 
-    if (m_state == State::LoggingIn && line.startsWith("+")) {
-        sendRawLine(QString());
-        armWatchdog(kCommandTimeoutMs);
-        return;
-    }
-
-    if (m_state == State::Idling) {
-        if (line.startsWith("+")) return;
-        if (line.startsWith("* ")) { handleIdleUntagged(line); return; }
-        if (line.startsWith(m_currentTag.toUtf8() + " ")) {
-            disarmWatchdog();
-            setState(State::Idle);
-            if (m_pendingIdleAction) {
-                auto action = m_pendingIdleAction;
-                m_pendingIdleAction = nullptr;
-                action();
-            } else if (m_idleRefreshPending) {
-                m_idleRefreshPending = false;
-                fetchNewMail(m_idleAccountId, m_idleFolder);
-            } else {
-                maybeResumeIdle();
-            }
-        }
-        return;
-    }
-
-    if (line.startsWith("* ")) {
-        if (m_state == State::FetchingList || m_state == State::FetchingNewMail) {
-            parseFetchListLine(line, literals);
-        } else if (m_state == State::FetchingBody) {
-            parseFetchBodyLine(line, literals.isEmpty() ? QByteArray() : literals.first());
-        } else if (m_state == State::Selecting) {
-            // Grab EXISTS off the SELECT response so the follow-up FETCH
-            // can target just the most recent m_requestedMaxCount messages
-            // by sequence number instead of pulling the whole mailbox.
-            static const QRegularExpression existsRe(QStringLiteral("^\\*\\s+(\\d+)\\s+EXISTS"));
-            const auto m = existsRe.match(QString::fromLatin1(line));
-            if (m.hasMatch())
-                m_selectedExists = m.captured(1).toLongLong();
-        } else if (m_state == State::FetchingFolders) {
-            parseListLine(line);
-        }
-        return;
-    }
-
-    if (line.startsWith(m_currentTag.toUtf8() + " ")) {
-        const bool ok = line.contains(" OK ") || line.endsWith(" OK");
-        handleCommandComplete(ok, line);
-    }
-}
-
-void ImapClient::parseListLine(const QByteArray &line)
-{
-    // Response shape (RFC 3501 §7.2.2): * LIST (flags) "delimiter" name
-    static const QRegularExpression re(
-        R"re((^\* LIST \(([\s\S]*)\)\s+(?:"([^"]+)"|NIL)\s+(?:"((?:[^"\\]|\\.)*)"|(.+))))re");
-    const auto m = re.match(QString::fromUtf8(line));
-    if (!m.hasMatch()) {
-        qCWarning(logIMAP) << "Failed to parse LIST response line:" << QString::fromUtf8(line);
-        return;
-    }
-
-    const QString flags = m.captured(2);
-    const QString delimiter = m.captured(3);
-    QString mailboxName = m.captured(4);
-    if (mailboxName.isEmpty())
-        mailboxName = m.captured(5);
-
-    mailboxName.replace(QStringLiteral("\\\""), QStringLiteral("\""));
-    mailboxName.replace(QStringLiteral("\\\\"), QStringLiteral("\\"));
-
-    if (mailboxName.isEmpty()) {
-        qCWarning(logIMAP) << "LIST response matched but mailbox name was empty:" << QString::fromUtf8(line);
-        return;
-    }
-
-    if (flags.contains(QStringLiteral("\\Noselect")))
-        return;
-
-    // The delimiter is meant to be constant for the whole LIST response
-    // (RFC 3501 doesn't actually guarantee this per-line, but in practice
-    // every server sends the same one on every line) -- take the first
-    // non-empty one seen and stick with it rather than overwriting on
-    // every line, in case one line ever comes back NIL.
-    if (m_folderDelimiter.isEmpty() && !delimiter.isEmpty())
-        m_folderDelimiter = delimiter;
-
-    qCDebug(logIMAP) << "LIST response line:" << QString::fromUtf8(line)
-                      << "flags:" << flags << "delimiter:" << delimiter << "name:" << mailboxName;
-
-    m_pendingFolders << mailboxName;
-}
-
-void ImapClient::maybeResumeIdle()
-{
-    if (m_idleModeEnabled && m_state == State::Idle && !m_pendingIdleAction)
-        enterIdleState(m_idleAccountId, m_idleFolder);
-}
-
-void ImapClient::handleIdleUntagged(const QByteArray &line)
-{
-    static const QRegularExpression existsRe(QStringLiteral("^\\*\\s+(\\d+)\\s+EXISTS"));
-    if (existsRe.match(QString::fromLatin1(line)).hasMatch()) {
-        m_idleRefreshPending = true;
-        exitIdleState();
-    }
+    resetConnection(m_socket.errorString());
 }
 
 void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
@@ -663,6 +449,204 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
         maybeResumeIdle();
 }
 
+QString ImapClient::stateToString(const State state)
+{
+    switch (state) {
+        case State::Disconnected:           return QStringLiteral("Disconnected");
+        case State::Connecting:             return QStringLiteral("Connecting");
+        case State::AwaitingGreeting:       return QStringLiteral("AwaitingGreeting");
+        case State::LoggingIn:              return QStringLiteral("LoggingIn");
+        case State::Idle:                   return QStringLiteral("Idle");
+        case State::FetchingFolders:        return QStringLiteral("FetchingFolderList");
+        case State::FetchingList:           return QStringLiteral("FetchingMessageList");
+        case State::FetchingNewMail:        return QStringLiteral("FetchingNewMail");
+        case State::FetchingBody:           return QStringLiteral("FetchingMessageBody");
+        case State::Selecting:              return QStringLiteral("SelectingMailbox");
+        case State::SelectingForNewMail:    return QStringLiteral("SelectingMailboxForNew Mail");
+        case State::Idling:                 return QStringLiteral("Idling");
+        default:                            return QStringLiteral("Unknown");
+    }
+    return QStringLiteral("Unknown");
+}
+
+void ImapClient::setState(const State newState)
+{
+    m_state = newState;
+    qCDebug(logIMAP) << "IMAP Client state changed to " << stateToString(m_state);
+    emit stateChanged(stateToString(newState));
+}
+
+QString ImapClient::nextTag()
+{
+    return QStringLiteral("A%1").arg(++m_tagCounter, 4, 10, QChar('0'));
+}
+
+void ImapClient::sendCommand(const QString &command)
+{
+    m_currentTag = nextTag();
+    const QString line = m_currentTag + QLatin1Char(' ') + command + QStringLiteral("\r\n");
+    m_socket.write(line.toUtf8());
+    armWatchdog(kCommandTimeoutMs);
+}
+
+void ImapClient::sendRawLine(const QString &line)
+{
+    m_socket.write((line + QStringLiteral("\r\n")).toUtf8());
+}
+
+void ImapClient::beginLogin()
+{
+    qCDebug(logIMAP) << "Logging in to IMAP server...";
+
+    if (m_account.provider == MailProvider::Gmail) {
+        const QByteArray token = OAuthUtils::buildXOAuth2Token(m_account.emailAddress, m_account.oauthAccessToken);
+        m_currentTag = nextTag();
+        // SASL-IR: append the initial response directly to AUTHENTICATE so
+        // this is normally a single round trip; we still handle "+"
+        // continuations above in case the server asks for one anyway
+        // (e.g. to report an error as a base64 JSON blob).
+        sendRawLine(m_currentTag + QStringLiteral(" AUTHENTICATE XOAUTH2 ") + QString::fromLatin1(token));
+        armWatchdog(kCommandTimeoutMs);
+    } else {
+        if (hasImapControlChars(m_account.emailAddress) || hasImapControlChars(m_account.appSpecificPassword)) {
+            qCWarning(logIMAP) << "Refusing to log in: credentials contain CR/LF";
+            setState(State::Idle);
+            emit loginFailed(QStringLiteral("Invalid credentials"));
+            return;
+        }
+        sendCommand(QStringLiteral("LOGIN %1 %2").arg(imapQuoteString(m_account.emailAddress), imapQuoteString(m_account.appSpecificPassword)));
+    }
+}
+
+void ImapClient::processBuffer()
+{
+    for (;;) {
+        if (m_literalBytesRemaining > 0) {
+            const int take = qMin(m_literalBytesRemaining, m_buffer.size());
+            if (take == 0)
+                return;
+            m_pendingLiteralPayload += m_buffer.left(take);
+            m_buffer.remove(0, take);
+            m_literalBytesRemaining -= take;
+
+            if (m_currentLiteralTotalBytes > 0) {
+                const qint64 received = m_currentLiteralTotalBytes - m_literalBytesRemaining;
+                emit downloadProgress(received, m_currentLiteralTotalBytes);
+            }
+
+            if (m_literalBytesRemaining > 0)
+                return;
+            m_currentLiteralTotalBytes = 0;
+            continue;
+        }
+
+        const int idx = m_buffer.indexOf("\r\n");
+        if (idx == -1) {
+            if (m_buffer.size() > kMaxLineBytes) {
+                resetConnection(QStringLiteral("Server sent an unterminated line exceeding %1 bytes").arg(kMaxLineBytes));
+            }
+            return;
+        }
+
+        const QByteArray segment = m_buffer.left(idx);
+        m_buffer.remove(0, idx + 2);
+
+        static const QRegularExpression literalRe(QStringLiteral("\\{(\\d+)\\+?\\}$"));
+        const auto match = literalRe.match(QString::fromLatin1(segment));
+        if (match.hasMatch()) {
+            const qint64 literalLen = match.captured(1).toLongLong();
+            m_pendingLiteralTotalBytes += literalLen;
+            if (literalLen > kMaxLiteralBytes || m_pendingLiteralTotalBytes > kMaxLiteralBytes) {
+                resetConnection(QStringLiteral("Server announced an oversized literal (%1 bytes)")
+                                     .arg(literalLen));
+                return;
+            }
+            m_pendingLineText += segment;
+            m_literalBytesRemaining = static_cast<int>(literalLen);
+            m_currentLiteralTotalBytes = literalLen;
+            m_pendingLiteralLengths.push_back(m_literalBytesRemaining);
+            continue;
+        }
+
+        m_pendingLineText += segment;
+        const QByteArray text = m_pendingLineText;
+
+        // Split the concatenated literal payload back into per-literal
+        // chunks using the lengths recorded as each {N} marker was seen.
+        QVector<QByteArray> literals;
+        int offset = 0;
+        for (int len : std::as_const(m_pendingLiteralLengths)) {
+            literals.push_back(m_pendingLiteralPayload.mid(offset, len));
+            offset += len;
+        }
+
+        m_pendingLineText.clear();
+        m_pendingLiteralPayload.clear();
+        m_pendingLiteralLengths.clear();
+        m_pendingLiteralTotalBytes = 0;
+        processLine(text, literals);
+    }
+}
+
+void ImapClient::processLine(const QByteArray &line, const QVector<QByteArray> &literals)
+{
+    if (m_state == State::AwaitingGreeting && line.startsWith("* OK")) {
+        setState(State::LoggingIn);
+        beginLogin();
+        return;
+    }
+
+    if (m_state == State::LoggingIn && line.startsWith("+")) {
+        sendRawLine(QString());
+        armWatchdog(kCommandTimeoutMs);
+        return;
+    }
+
+    if (m_state == State::Idling) {
+        if (line.startsWith("+")) return;
+        if (line.startsWith("* ")) { handleIdleUntagged(line); return; }
+        if (line.startsWith(m_currentTag.toUtf8() + " ")) {
+            disarmWatchdog();
+            setState(State::Idle);
+            if (m_pendingIdleAction) {
+                auto action = m_pendingIdleAction;
+                m_pendingIdleAction = nullptr;
+                action();
+            } else if (m_idleRefreshPending) {
+                m_idleRefreshPending = false;
+                fetchNewMail(m_idleAccountId, m_idleFolder);
+            } else {
+                maybeResumeIdle();
+            }
+        }
+        return;
+    }
+
+    if (line.startsWith("* ")) {
+        if (m_state == State::FetchingList || m_state == State::FetchingNewMail) {
+            parseFetchListLine(line, literals);
+        } else if (m_state == State::FetchingBody) {
+            parseFetchBodyLine(line, literals.isEmpty() ? QByteArray() : literals.first());
+        } else if (m_state == State::Selecting) {
+            // Grab EXISTS off the SELECT response so the follow-up FETCH
+            // can target just the most recent m_requestedMaxCount messages
+            // by sequence number instead of pulling the whole mailbox.
+            static const QRegularExpression existsRe(QStringLiteral("^\\*\\s+(\\d+)\\s+EXISTS"));
+            const auto m = existsRe.match(QString::fromLatin1(line));
+            if (m.hasMatch())
+                m_selectedExists = m.captured(1).toLongLong();
+        } else if (m_state == State::FetchingFolders) {
+            parseListLine(line);
+        }
+        return;
+    }
+
+    if (line.startsWith(m_currentTag.toUtf8() + " ")) {
+        const bool ok = line.contains(" OK ") || line.endsWith(" OK");
+        handleCommandComplete(ok, line);
+    }
+}
+
 void ImapClient::parseFetchListLine(const QByteArray &line, const QVector<QByteArray> &literals)
 {
     static const QRegularExpression uidRe(QStringLiteral("UID (\\d+)"));
@@ -766,102 +750,124 @@ void ImapClient::parseFetchBodyLine(const QByteArray &line, const QByteArray &ra
                      << "chars, html:" << parsed.htmlBody.size() << "chars, attachments:" << parsed.attachments.size();
 }
 
-void ImapClient::onSslErrors(const QList<QSslError> &errors)
+void ImapClient::parseListLine(const QByteArray &line)
 {
-    QStringList messages;
-    for (const auto &e : errors)
-        messages << e.errorString();
+    // Response shape (RFC 3501 §7.2.2): * LIST (flags) "delimiter" name
+    static const QRegularExpression re(
+        R"re((^\* LIST \(([\s\S]*)\)\s+(?:"([^"]+)"|NIL)\s+(?:"((?:[^"\\]|\\.)*)"|(.+))))re");
+    const auto m = re.match(QString::fromUtf8(line));
+    if (!m.hasMatch()) {
+        qCWarning(logIMAP) << "Failed to parse LIST response line:" << QString::fromUtf8(line);
+        return;
+    }
 
-    // Treat every reported TLS error as fatal for this connection rather
-    // than just logging it. Without an explicit abort() here, QSslSocket
-    // can proceed with the handshake anyway in some configurations --
-    // which would silently accept e.g. an expired or self-signed cert and
-    // open the door to a MITM. A "trust this certificate anyway" flow
-    // should be an explicit, user-driven opt-in elsewhere, not implied by
-    // merely not crashing on this signal.
-    resetConnection(QStringLiteral("TLS error: %1").arg(messages.join(QStringLiteral("; "))));
+    const QString flags = m.captured(2);
+    const QString delimiter = m.captured(3);
+    QString mailboxName = m.captured(4);
+    if (mailboxName.isEmpty())
+        mailboxName = m.captured(5);
+
+    mailboxName.replace(QStringLiteral("\\\""), QStringLiteral("\""));
+    mailboxName.replace(QStringLiteral("\\\\"), QStringLiteral("\\"));
+
+    if (mailboxName.isEmpty()) {
+        qCWarning(logIMAP) << "LIST response matched but mailbox name was empty:" << QString::fromUtf8(line);
+        return;
+    }
+
+    if (flags.contains(QStringLiteral("\\Noselect")))
+        return;
+
+    // The delimiter is meant to be constant for the whole LIST response
+    // (RFC 3501 doesn't actually guarantee this per-line, but in practice
+    // every server sends the same one on every line) -- take the first
+    // non-empty one seen and stick with it rather than overwriting on
+    // every line, in case one line ever comes back NIL.
+    if (m_folderDelimiter.isEmpty() && !delimiter.isEmpty())
+        m_folderDelimiter = delimiter;
+
+    qCDebug(logIMAP) << "LIST response line:" << QString::fromUtf8(line)
+                      << "flags:" << flags << "delimiter:" << delimiter << "name:" << mailboxName;
+
+    m_pendingFolders << mailboxName;
 }
 
-void ImapClient::onSocketError(QAbstractSocket::SocketError)
+void ImapClient::handleIdleUntagged(const QByteArray &line)
 {
-    if (m_state == State::Disconnected)
-        return; // already torn down via resetConnection() or a deliberate disconnectFromHost()
-
-    resetConnection(m_socket.errorString());
-}
-
-void ImapClient::setMessageFlag(const int accountId, const QString &folderName, const quint32 uid, const QString &flag, const bool add)
-{
-    qCDebug(logIMAP) << "Setting flag " << flag << " on UID " << uid << " (add=" << add << ")...";
-
-    if (m_isIdling) {
-        m_pendingIdleAction = [this, accountId, folderName, uid, flag, add]() {
-            setMessageFlag(accountId, folderName, uid, flag, add);
-        };
+    static const QRegularExpression existsRe(QStringLiteral("^\\*\\s+(\\d+)\\s+EXISTS"));
+    if (existsRe.match(QString::fromLatin1(line)).hasMatch()) {
+        m_idleRefreshPending = true;
         exitIdleState();
-        return;
     }
-    if (m_state != State::Idle) {
-        qCWarning(logIMAP) << "IMAP client busy";
-        emit errorOccurred(QStringLiteral("IMAP client busy"));
-        return;
-    }
-    if (hasImapControlChars(folderName)) {
-        emit errorOccurred(QStringLiteral("Invalid folder name"));
-        return;
-    }
-
-    m_pendingFlagAccountId = accountId;
-    m_pendingFlagFolder = folderName;
-    m_pendingFlagUid = uid;
-
-    // Flag changes require the target mailbox to be SELECTed first --
-    // reuse the existing Selecting-adjacent flow rather than assuming
-    // the caller already has the right folder open, since IDLE may have
-    // left a different mailbox selected.
-    setState(State::SettingFlags);
-    sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folderName)));
 }
 
-void ImapClient::deleteMessage(const int accountId, const QString &folderName, const quint32 uid)
+void ImapClient::maybeResumeIdle()
 {
-    qCDebug(logIMAP) << "Deleting UID " << uid << " in folder " << folderName << "...";
-
-    if (m_isIdling) {
-        m_pendingIdleAction = [this, accountId, folderName, uid]() { deleteMessage(accountId, folderName, uid); };
-        exitIdleState();
-        return;
-    }
-    if (m_state != State::Idle) {
-        qCWarning(logIMAP) << "IMAP client busy";
-        emit errorOccurred(QStringLiteral("IMAP client busy"));
-        return;
-    }
-
-    m_pendingDeleteUid = uid;
-    m_deleteStep = 0; // 0 = need SELECT, 1 = need STORE, 2 = need EXPUNGE
-    setState(State::SelectingForDelete);
-    sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folderName)));
+    if (m_idleModeEnabled && m_state == State::Idle && !m_pendingIdleAction)
+        enterIdleState(m_idleAccountId, m_idleFolder);
 }
 
-QString ImapClient::stateToString(const State state)
+void ImapClient::armWatchdog(const int timeoutMs)
 {
-    switch (state) {
-        case State::Disconnected:           return QStringLiteral("Disconnected");
-        case State::Connecting:             return QStringLiteral("Connecting");
-        case State::AwaitingGreeting:       return QStringLiteral("AwaitingGreeting");
-        case State::LoggingIn:              return QStringLiteral("LoggingIn");
-        case State::Idle:                   return QStringLiteral("Idle");
-        case State::FetchingFolders:        return QStringLiteral("FetchingFolderList");
-        case State::FetchingList:           return QStringLiteral("FetchingMessageList");
-        case State::FetchingNewMail:        return QStringLiteral("FetchingNewMail");
-        case State::FetchingBody:           return QStringLiteral("FetchingMessageBody");
-        case State::Selecting:              return QStringLiteral("SelectingMailbox");
-        case State::SelectingForNewMail:    return QStringLiteral("SelectingMailboxForNew Mail");
-        case State::Idling:                 return QStringLiteral("Idling");
-        default:                            return QStringLiteral("Unknown");
-    }
-    return QStringLiteral("Unknown");
+    m_watchdogTimer.start(timeoutMs);
+}
+
+void ImapClient::disarmWatchdog()
+{
+    m_watchdogTimer.stop();
+}
+
+void ImapClient::onWatchdogTimeout()
+{
+    qCWarning(logIMAP) << "IMAP operation timed out in state" << stateToString(m_state);
+    resetConnection(QStringLiteral("Timed out waiting for a respone from the server"));
+}
+
+void ImapClient::onIdleRefreshTimer()
+{
+    if (!m_isIdling)
+        return;
+
+    qCDebug(logIMAP) << "Proactively refreshing IDLE before the servers idle timeout";
+    exitIdleState();
+}
+
+void ImapClient::resetConnection(const QString &reason)
+{
+    disarmWatchdog();
+    m_idleRefreshTimer.stop();
+
+    m_socket.abort();
+
+    setState(State::Disconnected);
+    m_isIdling = false;
+    m_idleModeEnabled = false;
+    m_idleAccountId = -1;
+    m_idleFolder.clear();
+    m_pendingIdleAction = nullptr;
+    m_idleRefreshPending = false;
+
+    m_buffer.clear();
+    m_pendingLineText.clear();
+    m_pendingLiteralPayload.clear();
+    m_pendingLiteralLengths.clear();
+    m_literalBytesRemaining = 0;
+    m_pendingLiteralTotalBytes = 0;
+    m_currentLiteralTotalBytes = 0;
+    m_pendingMessages.clear();
+    m_pendingFolders.clear();
+    m_folderDelimiter.clear();
+    m_selectedExists = 0;
+
+    emit errorOccurred(reason);
+}
+
+QString ImapClient::imapQuoteString(const QString &value)
+{
+    QString escaped = value;
+    escaped.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
+    escaped.replace(QLatin1Char('"'), QStringLiteral("\\\""));
+    return QLatin1Char('"') + escaped + QLatin1Char('"');
 }
 
 bool ImapClient::hasImapControlChars(const QString &value)
@@ -873,19 +879,6 @@ bool ImapClient::hasImapControlChars(const QString &value)
     return false;
 }
 
-QString ImapClient::imapQuoteString(const QString &value)
-{
-    QString escaped = value;
-    escaped.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
-    escaped.replace(QLatin1Char('"'), QStringLiteral("\\\""));
-    return QLatin1Char('"') + escaped + QLatin1Char('"');
-}
-
-// RFC 2822 §2.2.3 header folding: a continuation line starts with a space
-// or tab and is logically part of the previous field's value. Long
-// Subject/From lines are folded like this in practice (Gmail does this
-// routinely), and without unfolding first, a field regex anchored on ^/$
-// only ever sees the first physical line.
 QString ImapClient::unfoldHeaders(const QString &text)
 {
     static const QRegularExpression foldRe(QStringLiteral("\r\n[ \t]+"));
@@ -894,11 +887,6 @@ QString ImapClient::unfoldHeaders(const QString &text)
     return unfolded;
 }
 
-// Minimal RFC 2047 MIME "encoded-word" decoder for header values like
-// "=?UTF-8?B?SGVsbG8=?=" or "=?UTF-8?Q?Hello?=". Only handles UTF-8/ASCII
-// charsets (the overwhelming majority in practice) and does not attempt
-// to merge adjacent encoded-words the way a fully compliant decoder
-// would -- good enough for display, not a general MIME header parser.
 QString ImapClient::decodeMimeHeaderWord(const QString &raw)
 {
     static const QRegularExpression wordRe(
@@ -944,14 +932,6 @@ QString ImapClient::decodeMimeHeaderWord(const QString &raw)
     return result;
 }
 
-// Qt::RFC2822Date parsing is stricter than what real mail servers actually
-// send, so QDateTime::fromString(..., Qt::RFC2822Date) rejects a fair
-// number of otherwise-legible Date headers and leaves date_received null.
-// Three deviations account for most real-world failures:
-//   - a trailing parenthetical zone comment, e.g. "+0000 (UTC)"
-//   - a named zone abbreviation instead of a numeric offset, e.g. "EST"
-//   - a missing seconds field, e.g. "10:15" instead of "10:15:00"
-// Normalize those and retry rather than giving up on the first failure.
 QDateTime ImapClient::parseImapDate(const QString &raw)
 {
     static const QRegularExpression trailingComment(QStringLiteral("\\s*\\([^)]*\\)\\s*$"));
@@ -1002,4 +982,3 @@ QDateTime ImapClient::parseImapDate(const QString &raw)
 
     return QDateTime();
 }
-
