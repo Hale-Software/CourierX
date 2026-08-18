@@ -13,37 +13,66 @@
   <property name="windowTitle">
    <string>MainToolBar</string>
   </property>
-  <layout class="QHBoxLayout" name="horizontalLayout">
+  <layout class="QVBoxLayout" name="verticalLayout">
    <item>
-    <widget class="QTabWidget" name="tabWidget">
-     <property name="currentIndex">
-      <number>1</number>
-     </property>
-     <widget class="QWidget" name="fileTab">
-      <attribute name="title">
-       <string>File</string>
-      </attribute>
-     </widget>
-     <widget class="QWidget" name="homeTab">
-      <attribute name="title">
-       <string>Home</string>
-      </attribute>
-     </widget>
-     <widget class="QWidget" name="sendReceiveTab">
-      <attribute name="title">
-       <string>Send/Receive</string>
-      </attribute>
-     </widget>
-     <widget class="QWidget" name="viewTab">
-      <attribute name="title">
-       <string>View</string>
-      </attribute>
-     </widget>
-     <widget class="QWidget" name="helpTab">
-      <attribute name="title">
-       <string>Help</string>
-      </attribute>
-     </widget>
+    <layout class="QHBoxLayout" name="horizontalLayout">
+     <item>
+      <widget class="QPushButton" name="fileButton">
+       <property name="text">
+        <string>File</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="homeButton">
+       <property name="text">
+        <string>Home</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="sendReceiveButton">
+       <property name="text">
+        <string>Send/Receive</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="viewButton">
+       <property name="text">
+        <string>View</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="helpButton">
+       <property name="text">
+        <string>Help</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="horizontalSpacer">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QStackedWidget" name="stackedWidget">
+     <widget class="QWidget" name="filePage"/>
+     <widget class="QWidget" name="homePage"/>
+     <widget class="QWidget" name="sendReceivePage"/>
+     <widget class="QWidget" name="viewPage"/>
+     <widget class="QWidget" name="helpPage"/>
     </widget>
    </item>
   </layout>

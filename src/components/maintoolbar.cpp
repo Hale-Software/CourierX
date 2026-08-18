@@ -1,6 +1,8 @@
 #include <QHBoxLayout>
 #include <QMenu>
 #include <QAction>
+#include <QPushButton>
+#include <QStackedWidget>
 
 #include "MainToolBar.h"
 #include "ui_MainToolBar.h"
@@ -21,8 +23,68 @@ MainToolBar::MainToolBar(QWidget *parent) : QWidget(parent), ui(new Ui::MainTool
         QToolButton:pressed { background: rgba(0, 0, 0, 30); }
     )"));
 */
+    ui->homeButton->setProperty("active", true);
+    ui->fileButton->setCheckable(true);
+    ui->homeButton->setCheckable(true);
+    ui->sendReceiveButton->setCheckable(true);
+    ui->viewButton->setCheckable(true);
+    ui->helpButton->setCheckable(true);
+/*
+    QString styleSheet = R"(
+        QWidget {
+            background-color: #252526;
+            border-radius: 6px;
+            border: 1px solid #333333;
+        }
+        QPushButton {
+            background-color: #2d2d2d;
+            border: 1px solid #3f3f46;
+            border-radius: 4px;
+            color: #ffffff
+            padding: 6px 14px;
+        }
+        QPushButton:hover {
+            background-color: #3e3e42;
+        }
+    )";
+    this->setStyleSheet(styleSheet);
+*/
+    QString buttonStyle = R"(
+        QPushButton {
+            background-color: transparent;
+            border: none;
+            color: #b0b0b0;
+            padding: 6px 10px;
+            font-size: 16px;
+        }
+        QPushButton:hover {
+            color: #ffffff;
+        }
+        QPushButton[active="true"] {
+            color: #ffffff;
+            border-bottom: 3px solid #0078d4;
+            font-weight: bold;
+        }
+    )";
+    ui->fileButton->setStyleSheet(buttonStyle);
+    ui->homeButton->setStyleSheet(buttonStyle);
+    ui->sendReceiveButton->setStyleSheet(buttonStyle);
+    ui->viewButton->setStyleSheet(buttonStyle);
+    ui->helpButton->setStyleSheet(buttonStyle);
+
+    connect(ui->fileButton, &QToolButton::clicked, this, &MainToolBar::onFileButton_Clicked);
+    connect(ui->homeButton, &QToolButton::clicked, this, &MainToolBar::onHomeButton_Clicked);
+    connect(ui->sendReceiveButton, &QToolButton::clicked, this, &MainToolBar::onSendReceiveButton_Clicked);
+    connect(ui->viewButton, &QToolButton::clicked, this, &MainToolBar::onViewButton_Clicked);
+    connect(ui->helpButton, &QToolButton::clicked, this, &MainToolBar::onHelpButton_Clicked);
+    connect(ui->stackedWidget, &QStackedWidget::currentChanged, this, &MainToolBar::onToolbarIndex_Changed);
+
+    buildFileTab();
     buildHomeTab();
     buildSendReceiveTab();
+    buildViewTab();
+    buildHelpTab();
+    ui->stackedWidget->setCurrentIndex(1);
 }
 
 MainToolBar::~MainToolBar()
@@ -30,14 +92,99 @@ MainToolBar::~MainToolBar()
     delete ui;
 }
 
+void MainToolBar::onToolbarIndex_Changed(const int index)
+{
+    ui->fileButton->setProperty("active", false);
+    ui->homeButton->setProperty("active", false);
+    ui->sendReceiveButton->setProperty("active", false);
+    ui->viewButton->setProperty("active", false);
+    ui->helpButton->setProperty("active", false);
+    switch (index) {
+        case 0:
+            ui->fileButton->setProperty("active", true);
+            break;
+        case 1:
+            ui->homeButton->setProperty("active", true);
+            break;
+        case 2:
+            ui->sendReceiveButton->setProperty("active", true);
+            break;
+        case 3:
+            ui->viewButton->setProperty("active", true);
+            break;
+        case 4:
+            ui->helpButton->setProperty("active", true);
+            break;
+        default:
+            break;
+    }
+    refreshStyleSheet();
+}
+
+void MainToolBar::onFileButton_Clicked()
+{
+    ui->stackedWidget->setCurrentIndex(0);
+}
+
+void MainToolBar::onHomeButton_Clicked()
+{
+    ui->stackedWidget->setCurrentIndex(1);
+}
+
+void MainToolBar::onSendReceiveButton_Clicked()
+{
+    ui->stackedWidget->setCurrentIndex(2);
+}
+
+void MainToolBar::onViewButton_Clicked()
+{
+    ui->stackedWidget->setCurrentIndex(3);
+}
+
+void MainToolBar::onHelpButton_Clicked()
+{
+    ui->stackedWidget->setCurrentIndex(4);
+}
+
+void MainToolBar::refreshStyleSheet()
+{
+    QString buttonStyle = R"(
+        QPushButton {
+            background-color: transparent;
+            border: none;
+            color: #b0b0b0;
+            padding: 6px 10px;
+            font-size: 16px;
+        }
+        QPushButton:hover {
+            color: #ffffff;
+        }
+        QPushButton[active="true"] {
+            color: #ffffff;
+            border-bottom: 3px solid #0078d4;
+            font-weight: bold;
+        }
+    )";
+    ui->fileButton->setStyleSheet(buttonStyle);
+    ui->homeButton->setStyleSheet(buttonStyle);
+    ui->sendReceiveButton->setStyleSheet(buttonStyle);
+    ui->viewButton->setStyleSheet(buttonStyle);
+    ui->helpButton->setStyleSheet(buttonStyle);
+}
+
+void MainToolBar::buildFileTab()
+{
+
+}
+
 void MainToolBar::buildHomeTab()
 {
-    auto *layout = new QHBoxLayout(ui->homeTab);
+    auto *layout = new QHBoxLayout(ui->homePage);
     layout->setContentsMargins(4, 2, 4, 2);
     layout->setSpacing(0);
 
     // "New Items"
-    auto *newGroup = new RibbonGroup(tr("New"), false, ui->homeTab);
+    auto *newGroup = new RibbonGroup(tr("New"), false, ui->homePage);
 
     auto *newItemsButton = newGroup->addButton(QIcon(":/icons/create-email-white.png"), tr("New Email"), true, RibbonButton::Size::Small);
     newItemsButton->setShortcut(QKeySequence("Ctrl+N"));
@@ -73,7 +220,7 @@ void MainToolBar::buildHomeTab()
     layout->addWidget(newGroup);
 
     // "Motify"
-    auto *motifyGroup = new RibbonGroup(tr("Motify"), false, ui->homeTab);
+    auto *motifyGroup = new RibbonGroup(tr("Motify"), false, ui->homePage);
 
     auto *deleteItemsButton = motifyGroup->addButton(QIcon(":/icons/garbage-white.png"), tr("Delete"), true, RibbonButton::Size::Small);
     auto *deleteItemsMenu = new QMenu(deleteItemsButton);
@@ -111,7 +258,7 @@ void MainToolBar::buildHomeTab()
     layout->addWidget(motifyGroup);
 
     // "Replying"
-    auto *replyGroup = new RibbonGroup(tr("Replying"), false, ui->homeTab);
+    auto *replyGroup = new RibbonGroup(tr("Replying"), false, ui->homePage);
 
     auto *replyButton = replyGroup->addButton(QIcon(":/icons/reply-white.png"), tr("Reply"), true, RibbonButton::Size::Small);
     auto *replyAllButton = replyGroup->addButton(QIcon(":/icons/reply-white.png"), tr("Reply All"), true, RibbonButton::Size::Small);
@@ -124,7 +271,7 @@ void MainToolBar::buildHomeTab()
     layout->addWidget(replyGroup);
 
     // "Marking"
-    auto *markGroup = new RibbonGroup(tr("Marking"), false, ui->homeTab);
+    auto *markGroup = new RibbonGroup(tr("Marking"), false, ui->homePage);
 
     auto *toggleReadButton = markGroup->addButton(QIcon(":/icons/email-read-white.png"), tr("Unread/Read"), true, RibbonButton::Size::Small);
     auto *flagButton = markGroup->addButton(QIcon(":/icons/flag-white.png"), tr("Flag"), false, RibbonButton::Size::Small);
@@ -138,7 +285,7 @@ void MainToolBar::buildHomeTab()
     layout->addWidget(markGroup);
 
     // "Connectivity"
-    auto *connectivityGroup = new RibbonGroup(tr("Connectivity"), false, ui->homeTab);
+    auto *connectivityGroup = new RibbonGroup(tr("Connectivity"), false, ui->homePage);
 
     auto *sendReceiveAllButton = connectivityGroup->addButton(QIcon(":/icons/refresh-white.png"), tr("Send/Receive All Folders"), true, RibbonButton::Size::Small);
 
@@ -151,12 +298,12 @@ void MainToolBar::buildHomeTab()
 
 void MainToolBar::buildSendReceiveTab()
 {
-    auto *layout = new QHBoxLayout(ui->sendReceiveTab);
+    auto *layout = new QHBoxLayout(ui->sendReceivePage);
     layout->setContentsMargins(4, 2, 4, 2);
     layout->setSpacing(0);
 
     // "Fetch Items"
-    auto *fetchGroup = new RibbonGroup(tr("Fetch Items"), false, ui->sendReceiveTab);
+    auto *fetchGroup = new RibbonGroup(tr("Fetch Items"), false, ui->sendReceivePage);
 
     auto *fetchAllButton = fetchGroup->addButton(QIcon(":/icons/refresh-green.png"), tr("Send/Receive All Folders"), true, RibbonButton::Size::Small);
     connect(fetchAllButton, &QToolButton::clicked, this, &MainToolBar::sendReceiveAllFoldersRequested);
@@ -170,7 +317,7 @@ void MainToolBar::buildSendReceiveTab()
     layout->addWidget(fetchGroup);
 
     // "IDLE Group
-    auto *idleGroup = new RibbonGroup(tr("IDLE"), false, ui->sendReceiveTab);
+    auto *idleGroup = new RibbonGroup(tr("IDLE"), false, ui->sendReceivePage);
 
     auto *enableIdleButton = idleGroup->addButton(QIcon(":/icons/refresh-green.png"), tr("Enable IDLE"), true, RibbonButton::Size::Small);
     connect(enableIdleButton, &QToolButton::clicked, this, &MainToolBar::enterIdleModeRequested);
@@ -181,7 +328,7 @@ void MainToolBar::buildSendReceiveTab()
     layout->addWidget(idleGroup);
 
     // Misc Syncs Group
-    auto *miscSyncsGroup = new RibbonGroup(tr("Misc Syncs"), false, ui->sendReceiveTab);
+    auto *miscSyncsGroup = new RibbonGroup(tr("Misc Syncs"), false, ui->sendReceivePage);
 
     auto *syncCalendarButton = miscSyncsGroup->addButton(QIcon(":/icons/calendar-white.png"), tr("Sync Calendar"), true, RibbonButton::Size::Small);
     connect(syncCalendarButton, &QToolButton::clicked, this, &MainToolBar::syncCalendarRequested);
@@ -193,5 +340,51 @@ void MainToolBar::buildSendReceiveTab()
     connect(syncTasksButton, &QToolButton::clicked, this, &MainToolBar::syncTasksRequested);
 
     layout->addWidget(miscSyncsGroup);
+    layout->addStretch(1);
+}
+
+void MainToolBar::buildViewTab()
+{
+    auto *layout = new QHBoxLayout(ui->viewPage);
+    layout->setContentsMargins(4, 2, 4, 2);
+    layout->setSpacing(0);
+}
+
+void MainToolBar::buildHelpTab()
+{
+    auto *layout = new QHBoxLayout(ui->helpPage);
+    layout->setContentsMargins(4, 2, 4, 2);
+    layout->setSpacing(0);
+
+    auto *helpGroup = new RibbonGroup(tr("Help"), false, ui->helpPage);
+
+    auto *helpButton = helpGroup->addButton(QIcon(":/icons/help-white.png"), tr("Help"), true, RibbonButton::Size::Small);
+    connect(helpButton, &QToolButton::clicked, this, &MainToolBar::helpRequested);
+
+    auto *supportButton = helpGroup->addButton(QIcon(":/icons/support-white.png"), tr("Support"), true, RibbonButton::Size::Small);
+    connect(supportButton, &QToolButton::clicked, this, &MainToolBar::supportRequested);
+
+    auto *troubleshootButton = helpGroup->addButton(QIcon(":/icons/troubleshooting-white.png"), tr("Troubleshoot"), true, RibbonButton::Size::Small);
+    connect(troubleshootButton, &QToolButton::clicked, this, &MainToolBar::troubleshootRequested);
+
+    auto *feedbackButton = helpGroup->addButton(QIcon(":/icons/feedback-white.png"), tr("Feedback"), true, RibbonButton::Size::Small);
+    connect(feedbackButton, &QToolButton::clicked, this, &MainToolBar::feedbackRequested);
+
+    auto *suggestFeatureButton = helpGroup->addButton(QIcon(":/icons/suggestion-white.png"), tr("Suggest Feature"), true, RibbonButton::Size::Small);
+    connect(suggestFeatureButton, &QToolButton::clicked, this, &MainToolBar::suggestFeatureRequested);
+
+    auto *whatsNewButton = helpGroup->addButton(QIcon(":/icons/announcement-white.png"), tr("What's New"), true, RibbonButton::Size::Small);
+    connect(whatsNewButton, &QToolButton::clicked, this, &MainToolBar::whatsNewRequested);
+
+    auto *aboutButton = helpGroup->addButton(QIcon(":/icons/information-white.png"), tr("About"), true, RibbonButton::Size::Small);
+    connect(aboutButton, &QToolButton::clicked, this, &MainToolBar::aboutRequested);
+
+    auto *moreButton = helpGroup->addButton(QIcon(":/icons/more-white.png"), tr("More"), false, RibbonButton::Size::Small);
+    auto *moreMenu = new QMenu(moreButton);
+    QAction *showLogsButton = moreMenu->addAction(tr("Show Logs"));
+    moreButton->setDropdownMenu(moreMenu, false);
+    connect(showLogsButton, &QAction::triggered, this, &MainToolBar::showLogsRequested);
+
+    layout->addWidget(helpGroup);
     layout->addStretch(1);
 }

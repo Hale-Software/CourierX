@@ -3,7 +3,7 @@
 #include "RibbonButton.h"
 
 
-RibbonButton::RibbonButton(const QIcon &icon, const QString &text, bool showText, Size size, QWidget *parent)
+RibbonButton::RibbonButton(const QIcon &icon, const QString &text, const bool showText, const Size size, QWidget *parent)
     : QToolButton(parent)
 {
     setIcon(icon);
@@ -23,7 +23,7 @@ RibbonButton::RibbonButton(const QIcon &icon, const QString &text, bool showText
     }
 }
 
-void RibbonButton::setDropdownMenu(QMenu *menu, bool splitButton)
+void RibbonButton::setDropdownMenu(QMenu *menu, const bool splitButton)
 {
     menu->setParent(this);
     setMenu(menu);

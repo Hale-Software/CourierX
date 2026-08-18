@@ -104,6 +104,8 @@
         <file>icons/feedback-cyan.png</file>
         <file>icons/feedback-green.png</file>
         <file>icons/feedback-grey.png</file>
+        <file>icons/feedback-orange.png</file>
+        <file>icons/feedback-red.png</file>
         <file>icons/feedback-white.png</file>
         <file>icons/filter-black.png</file>
         <file>icons/filter-cyan.png</file>
@@ -129,6 +131,13 @@
         <file>icons/icon-no-background-black.png</file>
         <file>icons/icon-no-background-white.png</file>
         <file>icons/icon_128x128.png</file>
+        <file>icons/information-black.png</file>
+        <file>icons/information-cyan.png</file>
+        <file>icons/information-green.png</file>
+        <file>icons/information-grey.png</file>
+        <file>icons/information-orange.png</file>
+        <file>icons/information-red.png</file>
+        <file>icons/information-white.png</file>
         <file>icons/internet-black.png</file>
         <file>icons/internet-cyan.png</file>
         <file>icons/internet-green.png</file>

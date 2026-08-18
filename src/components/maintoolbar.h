@@ -52,9 +52,30 @@ signals:
     void syncContactsRequested();
     void syncTasksRequested();
 
+    void helpRequested();
+    void supportRequested();
+    void troubleshootRequested();
+    void feedbackRequested();
+    void suggestFeatureRequested();
+    void whatsNewRequested();
+    void aboutRequested();
+    void showLogsRequested();
+
+private slots:
+    void onToolbarIndex_Changed(int index);
+    void onFileButton_Clicked();
+    void onHomeButton_Clicked();
+    void onSendReceiveButton_Clicked();
+    void onViewButton_Clicked();
+    void onHelpButton_Clicked();
+
 private:
+    void refreshStyleSheet();
+    void buildFileTab();
     void buildHomeTab();
     void buildSendReceiveTab();
+    void buildViewTab();
+    void buildHelpTab();
 
     Ui::MainToolBar *ui;
 
