@@ -28,6 +28,7 @@
 #include "MailFolderModel.h"
 #include "AddAccountDialog.h"
 #include "MainToolBar.h"
+#include "MainSideBar.h"
 #include "StatusBar.h"
 #include "LoginDialog.h"
 #include "LogViewerDialog.h"
@@ -84,6 +85,10 @@ public slots:
     void logViewerRequested();
 
 private slots:
+    void onMailPageRequested();
+    void onCalendarPageRequested();
+    void onContactsPageRequested();
+    void onSettingsPageRequested();
     void showLogViewer();
     void onAddAccount();
     void onImapConnected();
@@ -124,6 +129,7 @@ private:
     TitleBar *m_titleBar = nullptr;
     SystemTrayWidget *m_systemTrayWidget = nullptr;
     MainToolBar *m_mainToolBar = nullptr;
+    MainSideBar *m_mainSideBar = nullptr;
     StatusBar *m_statusBar = nullptr;
     MailFolderModel *m_mailFolderModel = nullptr;
     ImapClient *m_imapClient = nullptr;

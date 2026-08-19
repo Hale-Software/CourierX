@@ -39,6 +39,7 @@ target_sources(
         forms/LogUploadDialog.ui
         forms/LogViewerDialog.ui
         forms/MailSettings.ui
+        forms/MainSideBar.ui
         forms/MainToolBar.ui
         forms/MainWindow.ui
         forms/MessageView.ui

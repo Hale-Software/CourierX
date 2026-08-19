@@ -6,6 +6,8 @@ target_sources(
         components/ContactView.cpp
         components/ContactView.h
         components/DoubleSpinBox.h
+        components/MainSideBar.cpp
+        components/MainSideBar.h
         components/MainToolBar.cpp
         components/MainToolBar.h
         components/MessageView.cpp
