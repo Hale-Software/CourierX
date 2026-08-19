@@ -85,6 +85,7 @@ public slots:
     void logViewerRequested();
 
 private slots:
+    void onViewIndex_Changed(int index) const;
     void onMailPageRequested();
     void onCalendarPageRequested();
     void onContactsPageRequested();
@@ -116,6 +117,7 @@ private slots:
 
 private:
     void initTitleBar();
+    void initSideBar();
     void initToolBar();
     void initStatusBar();
     void initImapClient();

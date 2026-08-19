@@ -30,6 +30,10 @@
         <file>icons/block-user-white.png</file>
         <file>icons/calendar-black.png</file>
         <file>icons/calendar-cyan.png</file>
+        <file>icons/calendar-green.png</file>
+        <file>icons/calendar-grey.png</file>
+        <file>icons/calendar-orange.png</file>
+        <file>icons/calendar-red.png</file>
         <file>icons/calendar-white.png</file>
         <file>icons/cancel-refresh-black.png</file>
         <file>icons/cancel-refresh-cyan.png</file>
@@ -97,6 +101,8 @@
         <file>icons/envelope-black.png</file>
         <file>icons/envelope-cyan.png</file>
         <file>icons/envelope-green.png</file>
+        <file>icons/envelope-grey.png</file>
+        <file>icons/envelope-orange.png</file>
         <file>icons/envelope-red.png</file>
         <file>icons/envelope-white.png</file>
         <file>icons/event-black.png</file>

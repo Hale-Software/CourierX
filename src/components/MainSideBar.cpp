@@ -1,4 +1,5 @@
 #include <QPushButton>
+#include <QIcon>
 
 #include "MainSideBar.h"
 #include "ui_MainSideBar.h"
@@ -21,44 +22,53 @@ MainSideBar::~MainSideBar()
     delete ui;
 }
 
-void MainSideBar::mailViewRequested()
+void MainSideBar::setMailButtonSelected()
 {
-    emit mailViewRequested();
+    refreshStyleSheet(ButtonIndex::Mail);
 }
 
-void MainSideBar::calendarViewRequested()
+void MainSideBar::setCalendarButtonSelected()
 {
-    emit calendarViewRequested();
+    refreshStyleSheet(ButtonIndex::Calendar);
 }
 
-void MainSideBar::contactsViewRequested()
+void MainSideBar::setContactsButtonSelected()
 {
-    emit contactsViewRequested();
+    refreshStyleSheet(ButtonIndex::Contacts);
 }
 
-void MainSideBar::settingsViewRequested()
+void MainSideBar::setSettingsButtonSelected()
 {
-    emit settingsViewRequested();
+    refreshStyleSheet(ButtonIndex::Settings);
 }
 
-void MainSideBar::refreshStyleSheet(ButtonIndex index)
+void MainSideBar::refreshStyleSheet(const ButtonIndex index)
 {
     ui->mailButton->setProperty("active", false);
     ui->calendarButton->setProperty("active", false);
     ui->contactsButton->setProperty("active", false);
     ui->settingsButton->setProperty("active", false);
+    ui->mailButton->setIcon(QIcon(":/icons/envelope-white.png"));
+    ui->calendarButton->setIcon(QIcon(":/icons/calendar-white.png"));
+    ui->contactsButton->setIcon(QIcon(":/icons/contact-book-white.png"));
+    ui->settingsButton->setIcon(QIcon(":/icons/settings-white.png"));
+
     switch (index) {
         case ButtonIndex::Mail:
             ui->mailButton->setProperty("active", true);
+            ui->mailButton->setIcon(QIcon(":/icons/envelope-cyan.png"));
             break;
         case ButtonIndex::Calendar:
             ui->calendarButton->setProperty("active", true);
+            ui->calendarButton->setIcon(QIcon(":/icons/calendar-cyan.png"));
             break;
         case ButtonIndex::Contacts:
             ui->contactsButton->setProperty("active", true);
+            ui->contactsButton->setIcon(QIcon(":/icons/contact-book-cyan.png"));
             break;
         case ButtonIndex::Settings:
             ui->settingsButton->setProperty("active", true);
+            ui->settingsButton->setIcon(QIcon(":/icons/settings-cyan.png"));
             break;
         default:
             break;
@@ -68,16 +78,20 @@ void MainSideBar::refreshStyleSheet(ButtonIndex index)
         QPushButton {
             background-color: transparent;
             border: none;
-            color: #b0b0b0;
             padding: 6px 10px;
-            font-size: 16px;
         }
         QPushButton:hover {
-            color: #ffffff;
+            background-color: #3F3F46;
         }
         QPushButton[active="true"] {
-            color: #ffffff;
             border-left: 3px solid #0078d4;
+            border-top-right-radius: 6px;
+            border-bottom-right-radius: 6px;
+            font-weight: bold;
+        }
+        QPushButton[active="false"] {
+            border-left: 3px solid transparent;
+            border-radius: 6px;
             font-weight: bold;
         }
     )";

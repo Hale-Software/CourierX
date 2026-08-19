@@ -46,6 +46,7 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     qCDebug(logCore) << "Starting main window...";
 
     //initTitleBar();
+    initSideBar();
     initToolBar();
     initStatusBar();
     initImapClient();
@@ -127,6 +128,8 @@ MainWindow::MainWindow(DatabaseManager *dbManager, ImapClient *imapClient, bool 
     connect(m_systemTrayWidget, &SystemTrayWidget::quitApplicationRequested, this, &MainWindow::quitRequested);
     m_systemTrayWidget->setVisibility(true);
 
+    connect(ui->stackedWidget, &QStackedWidget::currentChanged, this, &MainWindow::onViewIndex_Changed);
+
     qCDebug(logCore) << "Checking for a saved account...";
     startAutoLogin();
 }
@@ -159,6 +162,19 @@ void MainWindow::quitRequested()
     emit quitApplication();
 }
 
+void MainWindow::accountAdded(const Account &account)
+{
+    m_account = account;
+    if (!m_account.isValid()) {
+        qCWarning(logCore) << "Invalid account";
+        QMessageBox::warning(this, tr("Invalid Account"), tr("The account you entered is invalid."));
+        onNoSavedAccount();
+    } else {
+        qCDebug(logCore) << "Added account: " << m_account.emailAddress << " (" << m_account.imapHost << ")";
+        m_imapClient->connectAndLogin(m_account);
+    }
+}
+
 void MainWindow::refreshEmailList()
 {
     m_emailListModel->loadFolder(m_account.id, m_currentFolder);
@@ -182,6 +198,58 @@ void MainWindow::systemTrayOpenApplicationRequested()
 void MainWindow::logViewerRequested()
 {
     showLogViewer();
+}
+
+void MainWindow::onViewIndex_Changed(const int index) const
+{
+    switch (index) {
+        case 0:
+            m_mainSideBar->setMailButtonSelected();
+            break;
+        case 1:
+            m_mainSideBar->setCalendarButtonSelected();
+            break;
+        case 2:
+            m_mainSideBar->setContactsButtonSelected();
+            break;
+        case 3:
+            m_mainSideBar->setSettingsButtonSelected();
+            break;
+        default:
+            break;
+    }
+}
+
+void MainWindow::onMailPageRequested()
+{
+    if (ui->stackedWidget->currentIndex() != 0) {
+        ui->stackedWidget->setCurrentIndex(0);
+        return;
+    }
+}
+
+void MainWindow::onCalendarPageRequested()
+{
+    if (ui->stackedWidget->currentIndex() != 1) {
+        ui->stackedWidget->setCurrentIndex(1);
+        return;
+    }
+}
+
+void MainWindow::onContactsPageRequested()
+{
+    if (ui->stackedWidget->currentIndex() != 2) {
+        ui->stackedWidget->setCurrentIndex(2);
+        return;
+    }
+}
+
+void MainWindow::onSettingsPageRequested()
+{
+    if (ui->stackedWidget->currentIndex() != 3) {
+        ui->stackedWidget->setCurrentIndex(3);
+        return;
+    }
 }
 
 void MainWindow::showLogViewer()
@@ -398,19 +466,6 @@ void MainWindow::onNoSavedAccount()
 */
 }
 
-void MainWindow::accountAdded(const Account &account)
-{
-    m_account = account;
-    if (!m_account.isValid()) {
-        qCWarning(logCore) << "Invalid account";
-        QMessageBox::warning(this, tr("Invalid Account"), tr("The account you entered is invalid."));
-        onNoSavedAccount();
-    } else {
-        qCDebug(logCore) << "Added account: " << m_account.emailAddress << " (" << m_account.imapHost << ")";
-        m_imapClient->connectAndLogin(m_account);
-    }
-}
-
 void MainWindow::onSilentRefreshSucceeded(const QString &newAccessToken, int expiresInSeconds)
 {
     qCDebug(logCore) << "Silent refresh succeeded";
@@ -550,6 +605,18 @@ void MainWindow::initTitleBar()
     connect(m_titleBar, &TitleBar::closeRequested, this, [this]() {
         close();
     });
+}
+
+void MainWindow::initSideBar()
+{
+    m_mainSideBar = new MainSideBar(this);
+    ui->horizontalLayout->insertWidget(0, m_mainSideBar);
+    ui->horizontalLayout->setStretch(1, 1);
+
+    connect(m_mainSideBar, &MainSideBar::mailViewRequested, this, &MainWindow::onMailPageRequested);
+    connect(m_mainSideBar, &MainSideBar::calendarViewRequested, this, &MainWindow::onCalendarPageRequested);
+    connect(m_mainSideBar, &MainSideBar::contactsViewRequested, this, &MainWindow::onContactsPageRequested);
+    connect(m_mainSideBar, &MainSideBar::settingsViewRequested, this, &MainWindow::onSettingsPageRequested);
 }
 
 void MainWindow::initToolBar()

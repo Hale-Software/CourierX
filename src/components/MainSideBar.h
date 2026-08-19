@@ -14,17 +14,16 @@ public:
     explicit MainSideBar(QWidget *parent = nullptr);
     ~MainSideBar() override;
 
+    void setMailButtonSelected();
+    void setCalendarButtonSelected();
+    void setContactsButtonSelected();
+    void setSettingsButtonSelected();
+
 signals:
     void mailViewRequested();
     void calendarViewRequested();
     void contactsViewRequested();
     void settingsViewRequested();
-
-private slots:
-    void onMailButton_Clicked();
-    void onCalendarButton_Clicked();
-    void onContactsButton_Clicked();
-    void onSettingsButton_Clicked();
 
 private:
     enum ButtonIndex
