@@ -1,22 +1,168 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
-    <author/>
-    <comment/>
-    <exportmacro/>
-    <class>SettingsDialog</class>
-    <widget class="QDialog" name="SettingsDialog">
-        <property name="geometry">
-            <rect>
-                <x>0</x>
-                <y>0</y>
-                <width>400</width>
-                <height>300</height>
-            </rect>
-        </property>
-        <property name="windowTitle">
-            <string>SettingsDialog</string>
-        </property>
+ <class>SettingsDialog</class>
+ <widget class="QDialog" name="SettingsDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>750</width>
+    <height>500</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Settings</string>
+  </property>
+  <layout class="QHBoxLayout" name="horizontalLayout" stretch="1,3">
+   <item>
+    <layout class="QVBoxLayout" name="verticalLayout">
+     <property name="rightMargin">
+      <number>0</number>
+     </property>
+     <item>
+      <layout class="QHBoxLayout" name="horizontalLayout_2">
+       <property name="bottomMargin">
+        <number>0</number>
+       </property>
+       <item>
+        <widget class="QLineEdit" name="searchTextBox">
+         <property name="placeholderText">
+          <string>Search settings</string>
+         </property>
+         <property name="clearButtonEnabled">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </item>
+     <item>
+      <spacer name="verticalSpacer_2">
+       <property name="orientation">
+        <enum>Qt::Orientation::Vertical</enum>
+       </property>
+       <property name="sizeType">
+        <enum>QSizePolicy::Policy::Fixed</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>20</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="accountsButton">
+       <property name="text">
+        <string>Accounts</string>
+       </property>
+       <property name="icon">
+        <iconset resource="courierx.qrc">
+         <normaloff>:/icons/account-white.png</normaloff>:/icons/account-white.png</iconset>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="dataFilesButton">
+       <property name="text">
+        <string>Data files</string>
+       </property>
+       <property name="icon">
+        <iconset resource="courierx.qrc">
+         <normaloff>:/icons/page-white.png</normaloff>:/icons/page-white.png</iconset>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="generalButton">
+       <property name="text">
+        <string>General</string>
+       </property>
+       <property name="icon">
+        <iconset resource="courierx.qrc">
+         <normaloff>:/icons/settings-white.png</normaloff>:/icons/settings-white.png</iconset>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="mailButton">
+       <property name="text">
+        <string>Mail</string>
+       </property>
+       <property name="icon">
+        <iconset resource="courierx.qrc">
+         <normaloff>:/icons/envelope-white.png</normaloff>:/icons/envelope-white.png</iconset>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="calendarButton">
+       <property name="text">
+        <string>Calendar</string>
+       </property>
+       <property name="icon">
+        <iconset resource="courierx.qrc">
+         <normaloff>:/icons/calendar-white.png</normaloff>:/icons/calendar-white.png</iconset>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="contactsButton">
+       <property name="text">
+        <string>Contacts</string>
+       </property>
+       <property name="icon">
+        <iconset resource="courierx.qrc">
+         <normaloff>:/icons/contact-book-white.png</normaloff>:/icons/contact-book-white.png</iconset>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="advancedButton">
+       <property name="text">
+        <string>Advanced</string>
+       </property>
+       <property name="icon">
+        <iconset resource="courierx.qrc">
+         <normaloff>:/icons/troubleshooting-white.png</normaloff>:/icons/troubleshooting-white.png</iconset>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="verticalSpacer">
+       <property name="orientation">
+        <enum>Qt::Orientation::Vertical</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>20</width>
+         <height>40</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QStackedWidget" name="stackedWidget">
+     <property name="currentIndex">
+      <number>0</number>
+     </property>
+     <widget class="QWidget" name="accountsPage"/>
+     <widget class="QWidget" name="generalPage"/>
+     <widget class="QWidget" name="mailPage"/>
+     <widget class="QWidget" name="calendarPage"/>
+     <widget class="QWidget" name="contactsPage"/>
+     <widget class="QWidget" name="advancedPage"/>
+     <widget class="QWidget" name="searchResultsPage"/>
+     <widget class="QWidget" name="dataFilesPage"/>
     </widget>
-    <pixmapfunction/>
-    <connections/>
+   </item>
+  </layout>
+ </widget>
+ <resources>
+  <include location="courierx.qrc"/>
+ </resources>
+ <connections/>
 </ui>

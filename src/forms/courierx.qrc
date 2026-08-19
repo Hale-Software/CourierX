@@ -1,5 +1,12 @@
 <RCC>
     <qresource prefix="">
+        <file>icons/account-black.png</file>
+        <file>icons/account-cyan.png</file>
+        <file>icons/account-green.png</file>
+        <file>icons/account-grey.png</file>
+        <file>icons/account-orange.png</file>
+        <file>icons/account-red.png</file>
+        <file>icons/account-white.png</file>
         <file>icons/announcement-black.png</file>
         <file>icons/announcement-cyan.png</file>
         <file>icons/announcement-green.png</file>
@@ -196,6 +203,13 @@
         <file>icons/open-book-cyan.png</file>
         <file>icons/open-book-grey.png</file>
         <file>icons/open-book-white.png</file>
+        <file>icons/page-black.png</file>
+        <file>icons/page-cyan.png</file>
+        <file>icons/page-green.png</file>
+        <file>icons/page-grey.png</file>
+        <file>icons/page-orange.png</file>
+        <file>icons/page-red.png</file>
+        <file>icons/page-white.png</file>
         <file>icons/plus-black.png</file>
         <file>icons/plus-cyan.png</file>
         <file>icons/plus-grey.png</file>
