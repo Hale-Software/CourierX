@@ -11,6 +11,7 @@ configure_file(libcourierx/config.h.in libcourierx/config.h)
 target_sources(
     libcourierx
     PUBLIC
+    libcourierx/enums.h
     libcourierx/helpers.h
     libcourierx/libcourierx.h
     libcourierx/logger.h

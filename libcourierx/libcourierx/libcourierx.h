@@ -1,6 +1,7 @@
 #pragma once
 
 #include "constants.h"
+#include "enums.h"
 #include "logger.h"
 #include "util/crash-reporter.h"
 

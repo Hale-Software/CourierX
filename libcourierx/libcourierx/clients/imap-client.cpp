@@ -38,96 +38,68 @@ void ImapClient::fetchNewMail(const int accountId, const QString &folderName)
 {
     qCDebug(logIMAP) << "Fetching new mail for account " << accountId << " in folder " << folderName << "...";
 
-    if (m_state != State::Idle) {
-        qCWarning(logIMAP) << "Failed to fetch new mail for account " << accountId << " in folder " << folderName << "IMAP client is busy.";
-        emit errorOccurred("IMAP client busy");
-        return;
-    }
-
     if (hasImapControlChars(folderName)) {
         emit errorOccurred(QStringLiteral("Invalid folder name"));
         return;
     }
 
-    m_newMailAccountId = accountId;
-    m_newMailFolder = folderName;
-    m_newMailLastUid = m_dbManager->getLastUid(accountId, folderName);
-    qCDebug(logIMAP) << "Last UID: " << m_newMailLastUid;
-    setState(State::SelectingForNewMail);
-    sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folderName)));
+    enqueueOrRun([this, accountId, folderName]() {
+        m_newMailAccountId = accountId;
+        m_newMailFolder = folderName;
+        m_newMailLastUid = m_dbManager->getLastUid(accountId, folderName);
+        qCDebug(logIMAP) << "Last UID: " << m_newMailLastUid;
+        setState(State::SelectingForNewMail);
+        sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folderName)));
+    });
 }
 
 void ImapClient::fetchMessageList(int accountId, const QString &folder, int maxCount)
 {
     qCDebug(logIMAP) << "Fetching message list for folder " << folder << " (max " << maxCount << ")...";
 
-    if (m_isIdling) {
-        qCDebug(logIMAP) << "IMAP client is IDLE, queuing fetch";
-        m_pendingIdleAction = [this, accountId, folder, maxCount]() { fetchMessageList(accountId, folder, maxCount); };
-        exitIdleState();
-        return;
-    }
-    if (m_state != State::Idle) {
-        qCWarning(logIMAP) << "IMAP client busy";
-        emit errorOccurred("IMAP client busy");
-        return;
-    }
-
     if (hasImapControlChars(folder)) {
         emit errorOccurred(QStringLiteral("Invalid folder name"));
         return;
     }
 
-    m_requestedMaxCount = maxCount;
-    m_selectedExists = 0;
-    m_listAccountId = accountId;
-    m_listFolder = folder;
-    setState(State::Selecting);
-    sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folder)));
+    enqueueOrRun([this, accountId, folder, maxCount]() {
+        m_requestedMaxCount = maxCount;
+        m_selectedExists = 0;
+        m_listAccountId = accountId;
+        m_listFolder = folder;
+        setState(State::Selecting);
+        sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folder)));
+    });
 }
 
 void ImapClient::fetchMessageBody(quint32 uid)
 {
     qCDebug(logIMAP) << "Fetching message body for UID " << uid << "...";
 
-    if (m_isIdling) {
-        qCDebug(logIMAP) << "IMAP client is IDLE, queuing fetch";
-        m_pendingIdleAction = [this, uid]() { fetchMessageBody(uid); };
-        exitIdleState();
-        return;
-    }
-    if (m_state != State::Idle) {
-        qCWarning(logIMAP) << "IMAP client busy";
-        emit errorOccurred(QStringLiteral("IMAP client busy"));
-        return;
-    }
-
-    m_pendingBodyUid = uid;
-    setState(State::FetchingBody);
-    // TODO
-    // BODY.PEEK[] (not BODY.PEEK[TEXT]) fetches the full raw message
-    // including headers -- MimeParser needs the headers to find
-    // Content-Type/boundary for multipart messages. Costs more bytes on
-    // the wire than fetching just the text part; a BODYSTRUCTURE-driven
-    // fetch of only the needed part(s) would be the "proper" way, but
-    // that's real added complexity for a later pass.
-    sendCommand(QStringLiteral("UID FETCH %1 (BODY.PEEK[])").arg(uid));
+    enqueueOrRun([this, uid]() {
+        m_pendingBodyUid = uid;
+        setState(State::FetchingBody);
+        // TODO
+        // BODY.PEEK[] (not BODY.PEEK[TEXT]) fetches the full raw message
+        // including headers -- MimeParser needs the headers to find
+        // Content-Type/boundary for multipart messages. Costs more bytes on
+        // the wire than fetching just the text part; a BODYSTRUCTURE-driven
+        // fetch of only the needed part(s) would be the "proper" way, but
+        // that's real added complexity for a later pass.
+        sendCommand(QStringLiteral("UID FETCH %1 (BODY.PEEK[])").arg(uid));
+    });
 }
 
 void ImapClient::fetchFolderList(const int accountId)
 {
     qCDebug(logIMAP) << "Fetching folder list for account " << accountId << "...";
 
-    if (m_state != State::Idle) {
-        qCWarning(logIMAP) << "IMAP client busy";
-        emit errorOccurred(QStringLiteral("IMAP client busy"));
-        return;
-    }
-
-    m_pendingFolders.clear();
-    m_folderDelimiter.clear();
-    setState(State::FetchingFolders);
-    sendCommand(QStringLiteral("LIST \"\" \"*\""));
+    enqueueOrRun([this]() {
+        m_pendingFolders.clear();
+        m_folderDelimiter.clear();
+        setState(State::FetchingFolders);
+        sendCommand(QStringLiteral("LIST \"\" \"*\""));
+    });
 }
 
 void ImapClient::enterIdleState(const int accountId, const QString &folderName)
@@ -183,7 +155,7 @@ void ImapClient::disconnectFromHost()
         m_isIdling = false;
         m_idleModeEnabled = false;
         m_idleAccountId = -1;
-        m_pendingIdleAction = nullptr;
+        m_commandQueue.clear();
     }
 }
 
@@ -191,54 +163,42 @@ void ImapClient::setMessageFlag(const int accountId, const QString &folderName, 
 {
     qCDebug(logIMAP) << "Setting flag " << flag << " on UID " << uid << " (add=" << add << ")...";
 
-    if (m_isIdling) {
-        m_pendingIdleAction = [this, accountId, folderName, uid, flag, add]() {
-            setMessageFlag(accountId, folderName, uid, flag, add);
-        };
-        exitIdleState();
-        return;
-    }
-    if (m_state != State::Idle) {
-        qCWarning(logIMAP) << "IMAP client busy";
-        emit errorOccurred(QStringLiteral("IMAP client busy"));
-        return;
-    }
     if (hasImapControlChars(folderName)) {
         emit errorOccurred(QStringLiteral("Invalid folder name"));
         return;
     }
 
-    m_pendingFlagAccountId = accountId;
-    m_pendingFlagFolder = folderName;
-    m_pendingFlagUid = uid;
+    enqueueOrRun([this, accountId, folderName, uid, flag, add]() {
+        m_pendingFlagAccountId = accountId;
+        m_pendingFlagFolder = folderName;
+        m_pendingFlagUid = uid;
+        m_pendingFlagAdd = add;
+        Q_UNUSED(flag) // STORE always targets \Flagged today; see handleCommandComplete
 
-    // Flag changes require the target mailbox to be SELECTed first --
-    // reuse the existing Selecting-adjacent flow rather than assuming
-    // the caller already has the right folder open, since IDLE may have
-    // left a different mailbox selected.
-    setState(State::SettingFlags);
-    sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folderName)));
+        // Flag changes require the target mailbox to be SELECTed first --
+        // reuse the existing Selecting-adjacent flow rather than assuming
+        // the caller already has the right folder open, since IDLE may have
+        // left a different mailbox selected.
+        setState(State::SettingFlags);
+        sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folderName)));
+    });
 }
 
 void ImapClient::deleteMessage(const int accountId, const QString &folderName, const quint32 uid)
 {
     qCDebug(logIMAP) << "Deleting UID " << uid << " in folder " << folderName << "...";
 
-    if (m_isIdling) {
-        m_pendingIdleAction = [this, accountId, folderName, uid]() { deleteMessage(accountId, folderName, uid); };
-        exitIdleState();
-        return;
-    }
-    if (m_state != State::Idle) {
-        qCWarning(logIMAP) << "IMAP client busy";
-        emit errorOccurred(QStringLiteral("IMAP client busy"));
+    if (hasImapControlChars(folderName)) {
+        emit errorOccurred(QStringLiteral("Invalid folder name"));
         return;
     }
 
-    m_pendingDeleteUid = uid;
-    m_deleteStep = 0; // 0 = need SELECT, 1 = need STORE, 2 = need EXPUNGE
-    setState(State::SelectingForDelete);
-    sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folderName)));
+    enqueueOrRun([this, uid, folderName]() {
+        m_pendingDeleteUid = uid;
+        m_deleteStep = 0; // 0 = need SELECT, 1 = need STORE, 2 = need EXPUNGE
+        setState(State::SelectingForDelete);
+        sendCommand(QStringLiteral("SELECT %1").arg(imapQuoteString(folderName)));
+    });
 }
 
 void ImapClient::onEncrypted()
@@ -446,7 +406,44 @@ void ImapClient::handleCommandComplete(bool ok, const QByteArray &statusLine)
     }
 
     if (m_state == State::Idle)
-        maybeResumeIdle();
+        processCommandQueue();
+}
+
+void ImapClient::enqueueOrRun(std::function<void()> action)
+{
+    if (m_isIdling || m_state != State::Idle) {
+        qCDebug(logIMAP) << "IMAP client busy in state" << stateToString(m_state) << "-- queuing command";
+        m_commandQueue.enqueue(std::move(action));
+        if (m_isIdling)
+            exitIdleState();
+        return;
+    }
+    action();
+}
+
+void ImapClient::processCommandQueue()
+{
+    if (!m_commandQueue.isEmpty()) {
+        const auto action = m_commandQueue.dequeue();
+        action();
+        return;
+    }
+
+    // Nothing queued -- if IDLE was exited because the server reported new
+    // mail (or the periodic pre-timeout refresh fired) while we were still
+    // waiting for that to happen, service it now rather than dropping
+    // straight back into IDLE and losing the refresh. This has to live
+    // here (not just in the IDLE-DONE completion path in processLine())
+    // because a queued command can *also* be what caused IDLE to exit --
+    // in that case the refresh flag needs to survive until the queue is
+    // actually empty, however many queued commands run first.
+    if (m_idleRefreshPending) {
+        m_idleRefreshPending = false;
+        fetchNewMail(m_idleAccountId, m_idleFolder);
+        return;
+    }
+
+    maybeResumeIdle();
 }
 
 QString ImapClient::stateToString(const State state)
@@ -608,16 +605,7 @@ void ImapClient::processLine(const QByteArray &line, const QVector<QByteArray> &
         if (line.startsWith(m_currentTag.toUtf8() + " ")) {
             disarmWatchdog();
             setState(State::Idle);
-            if (m_pendingIdleAction) {
-                auto action = m_pendingIdleAction;
-                m_pendingIdleAction = nullptr;
-                action();
-            } else if (m_idleRefreshPending) {
-                m_idleRefreshPending = false;
-                fetchNewMail(m_idleAccountId, m_idleFolder);
-            } else {
-                maybeResumeIdle();
-            }
+            processCommandQueue();
         }
         return;
     }
@@ -803,7 +791,7 @@ void ImapClient::handleIdleUntagged(const QByteArray &line)
 
 void ImapClient::maybeResumeIdle()
 {
-    if (m_idleModeEnabled && m_state == State::Idle && !m_pendingIdleAction)
+    if (m_idleModeEnabled && m_state == State::Idle && m_commandQueue.isEmpty())
         enterIdleState(m_idleAccountId, m_idleFolder);
 }
 
@@ -844,7 +832,7 @@ void ImapClient::resetConnection(const QString &reason)
     m_idleModeEnabled = false;
     m_idleAccountId = -1;
     m_idleFolder.clear();
-    m_pendingIdleAction = nullptr;
+    m_commandQueue.clear();
     m_idleRefreshPending = false;
 
     m_buffer.clear();

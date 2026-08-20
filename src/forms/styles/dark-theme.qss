@@ -1,0 +1,345 @@
+QMainWindow {
+    background-color: black;
+}
+
+QWidget#MainSideBar {
+    background-color: black;
+}
+
+QWidget#StatusBar {
+    background-color: black;
+    border-top: 1px solid #ffffff;
+}
+
+QStackedWidget#mainStackedWidget {
+    border-left: 1px solid #ffffff;
+    border-top: 1px solid #ffffff;
+    border-right: 1px solid #ffffff;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+}
+
+QStackedWidget#toolBarStackedWidget {
+    background-color: #292929;
+    border-radius: 6px;
+}
+
+QLabel#zoomLabel {
+    color: #9e9e9e;
+}
+
+QProgressBar#sendReceiveProgress {
+    border: 1px solid #555555;
+    background-color: #000000;
+    padding: 1px;
+}
+
+QProgressBar::chunk#sendReceiveProgress {
+    background-color: #ffffff;
+    width: 6px;
+    margin: 1px;
+}
+
+QSlider::groove:horizontal#zoomSlider {
+    background: #6e6e6e;
+    height: 1px;
+}
+
+QSlider::sub-page:horizontal#zoomSlider {
+    background: #9e9e9e;
+    height: 1px;
+}
+
+QSlider::add-page:horizontal#zoomSlider {
+    background: #4a4a4a;
+    height: 1px;
+}
+
+QSlider::handle:horizontal#zoomSlider {
+    background: #ffffff;
+    height: 9px;
+    width: 9px;
+    border: none;
+    border-radius: 4px;
+    margin: -4px 0;
+}
+
+QSlider::handle:horizontal:hover#zoomSlider {
+    background: #d0d0d0;
+}
+
+QPushButton#zoomOutButton {
+    background: transparent;
+    border: none;
+    color: #9e9e9e;
+    font-size: 13px;
+    padding: 0px 4px;
+}
+
+QPushButton:hover#zoomOutButton {
+    color: #ffffff;
+}
+
+QPushButton:disabled#zoomOutButton {
+    color: #4a4a4a;
+}
+
+QPushButton#zoomInButton {
+    background: transparent;
+    border: none;
+    color: #9e9e9e;
+    font-size: 13px;
+    padding: 0px 4px;
+}
+
+QPushButton:hover#zoomInButton {
+    color: #ffffff;
+}
+
+QPushButton:disabled#zoomInButton {
+    color: #4a4a4a;
+}
+
+QPushButton#sendReceiveMessage {
+    background-color: transparent;
+    border: none;
+}
+
+QPushButton:hover#sendReceiveMessage {
+    background-color: #292929;
+    border-top: 1px solid #ffffff;
+}
+
+QPushButton#normalView[active="false"] {
+    background-color: transparent;
+    border-top: 1px solid #ffffff;
+}
+
+QPushButton#normalView[active="true"] {
+    background-color: #292929;
+    border-top: 1px solid #ffffff;
+}
+
+QPushButton:hover#normalView {
+    background-color: #292929;
+    border-top: 1px solid #ffffff;
+}
+
+QPushButton#readingView[active="false"] {
+    background-color: transparent;
+    border-top: 1px solid #ffffff;
+}
+
+QPushButton#readingView[active="true"] {
+    background-color: #292929;
+    border-top: 1px solid #ffffff;
+}
+
+QPushButton:hover#readingView {
+    background-color: #292929;
+    border-top: 1px solid #ffffff;
+}
+
+QPushButton#mailButton {
+    background-color: transparent;
+    border: none;
+    padding: 6px 10px;
+}
+
+QPushButton:hover#mailButton {
+    background-color: #292929;
+}
+
+QPushButton#mailButton[active="true"] {
+    border-left: 3px solid #0078d4;
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+    font-weight: bold;
+}
+QPushButton#mailButton[active="false"] {
+    border-left: 3px solid transparent;
+    border-radius: 6px;
+    font-weight: bold;
+}
+
+QPushButton#calendarButton {
+    background-color: transparent;
+    border: none;
+    padding: 6px 10px;
+}
+
+QPushButton:hover#calendarButton {
+    background-color: #292929;
+}
+
+QPushButton#calendarButton[active="true"] {
+    border-left: 3px solid #0078d4;
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+    font-weight: bold;
+}
+QPushButton#calendarButton[active="false"] {
+    border-left: 3px solid transparent;
+    border-radius: 6px;
+    font-weight: bold;
+}
+
+QPushButton#contactsButton {
+    background-color: transparent;
+    border: none;
+    padding: 6px 10px;
+}
+
+QPushButton:hover#contactsButton {
+    background-color: #292929;
+}
+
+QPushButton#contactsButton[active="true"] {
+    border-left: 3px solid #0078d4;
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+    font-weight: bold;
+}
+QPushButton#contactsButton[active="false"] {
+    border-left: 3px solid transparent;
+    border-radius: 6px;
+    font-weight: bold;
+}
+
+QPushButton#settingsButton {
+    background-color: transparent;
+    border: none;
+    padding: 6px 10px;
+}
+
+QPushButton:hover#settingsButton {
+    background-color: #292929;
+}
+
+QPushButton#settingsButton[active="true"] {
+    border-left: 3px solid #0078d4;
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+    font-weight: bold;
+}
+QPushButton#settingsButton[active="false"] {
+    border-left: 3px solid transparent;
+    border-radius: 6px;
+    font-weight: bold;
+}
+
+QPushButton#fileButton {
+    background-color: transparent;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: 3px solid transparent;
+    color: #ffffff;
+    padding: 6px 10px;
+    font-size: 16px;
+}
+
+QPushButton:hover#fileButton[active="false"] {
+    border-bottom: 3px solid #292929;
+}
+
+QPushButton#fileButton[active="true"] {
+    border-bottom: 3px solid #0078d4;
+    font-weight: bold;
+}
+
+QPushButton#homeButton {
+    background-color: transparent;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: 3px solid transparent;
+    color: #ffffff;
+    padding: 6px 10px;
+    font-size: 16px;
+}
+
+QPushButton:hover#homeButton[active="false"] {
+    border-bottom: 3px solid #292929;
+}
+
+QPushButton#homeButton[active="true"] {
+    border-bottom: 3px solid #0078d4;
+    font-weight: bold;
+}
+
+QPushButton#sendReceiveButton {
+    background-color: transparent;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: 3px solid transparent;
+    color: #ffffff;
+    padding: 6px 10px;
+    font-size: 16px;
+}
+
+QPushButton:hover#sendReceiveButton[active="false"] {
+    border-bottom: 3px solid #292929;
+}
+
+QPushButton#sendReceiveButton[active="true"] {
+    border-bottom: 3px solid #0078d4;
+    font-weight: bold;
+}
+
+QPushButton#viewButton {
+    background-color: transparent;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: 3px solid transparent;
+    color: #ffffff;
+    padding: 6px 10px;
+    font-size: 16px;
+}
+
+QPushButton:hover#viewButton[active="false"] {
+    border-bottom: 3px solid #292929;
+}
+
+QPushButton#viewButton[active="true"] {
+    border-bottom: 3px solid #0078d4;
+    font-weight: bold;
+}
+
+QPushButton#helpButton {
+    background-color: transparent;
+    border-top: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: 3px solid transparent;
+    color: #ffffff;
+    padding: 6px 10px;
+    font-size: 16px;
+}
+
+QPushButton:hover#helpButton[active="false"] {
+    border-bottom: 3px solid #292929;
+}
+
+QPushButton#helpButton[active="true"] {
+    border-bottom: 3px solid #0078d4;
+    font-weight: bold;
+}
+
+QPushButton#emailFolderViewToggleButton {
+    background-color: transparent;
+    border: none;
+}
+
+QPushButton:hover#emailFolderViewToggleButton {
+    background-color: #292929;
+    border-radius: 6px;
+}
+
+QTreeView#emailFolderTreeView {
+    background-color: black;
+    color: #ffffff;
+    border: none;
+}

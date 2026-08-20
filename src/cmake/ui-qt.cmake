@@ -31,6 +31,7 @@ target_sources(
         forms/ContactsSettings.ui
         forms/ContactView.ui
         forms/DataFilesSettings.ui
+        forms/EmailView.ui
         forms/ErrorDialog.ui
         forms/FeedbackDialog.ui
         forms/GeneralSettings.ui
@@ -45,6 +46,7 @@ target_sources(
         forms/MessageView.ui
         forms/ReleaseNotesDialog.ui
         forms/SettingsDialog.ui
+        forms/SettingsView.ui
         forms/StatusBar.ui
         forms/TitleBar.ui
         forms/UpdateDialog.ui

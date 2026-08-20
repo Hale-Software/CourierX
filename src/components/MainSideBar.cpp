@@ -1,5 +1,6 @@
 #include <QPushButton>
 #include <QIcon>
+#include <QStyle>
 
 #include "MainSideBar.h"
 #include "ui_MainSideBar.h"
@@ -9,12 +10,14 @@ MainSideBar::MainSideBar(QWidget *parent) : QWidget(parent), ui(new Ui::MainSide
 {
     ui->setupUi(this);
 
+    setAttribute(Qt::WA_StyledBackground, true);
+
     connect(ui->mailButton, &QPushButton::clicked, this, &MainSideBar::mailViewRequested);
     connect(ui->calendarButton, &QPushButton::clicked, this, &MainSideBar::calendarViewRequested);
     connect(ui->contactsButton, &QPushButton::clicked, this, &MainSideBar::contactsViewRequested);
     connect(ui->settingsButton, &QPushButton::clicked, this, &MainSideBar::settingsViewRequested);
 
-    refreshStyleSheet(ButtonIndex::Mail);
+    refreshStyleSheet(SideBarButtonIndex::Mail);
 }
 
 MainSideBar::~MainSideBar()
@@ -24,25 +27,25 @@ MainSideBar::~MainSideBar()
 
 void MainSideBar::setMailButtonSelected()
 {
-    refreshStyleSheet(ButtonIndex::Mail);
+    refreshStyleSheet(SideBarButtonIndex::Mail);
 }
 
 void MainSideBar::setCalendarButtonSelected()
 {
-    refreshStyleSheet(ButtonIndex::Calendar);
+    refreshStyleSheet(SideBarButtonIndex::Calendar);
 }
 
 void MainSideBar::setContactsButtonSelected()
 {
-    refreshStyleSheet(ButtonIndex::Contacts);
+    refreshStyleSheet(SideBarButtonIndex::Contacts);
 }
 
 void MainSideBar::setSettingsButtonSelected()
 {
-    refreshStyleSheet(ButtonIndex::Settings);
+    refreshStyleSheet(SideBarButtonIndex::Settings);
 }
 
-void MainSideBar::refreshStyleSheet(const ButtonIndex index)
+void MainSideBar::refreshStyleSheet(const SideBarButtonIndex index)
 {
     ui->mailButton->setProperty("active", false);
     ui->calendarButton->setProperty("active", false);
@@ -54,19 +57,19 @@ void MainSideBar::refreshStyleSheet(const ButtonIndex index)
     ui->settingsButton->setIcon(QIcon(":/icons/settings-white.png"));
 
     switch (index) {
-        case ButtonIndex::Mail:
+        case SideBarButtonIndex::Mail:
             ui->mailButton->setProperty("active", true);
             ui->mailButton->setIcon(QIcon(":/icons/envelope-cyan.png"));
             break;
-        case ButtonIndex::Calendar:
+        case SideBarButtonIndex::Calendar:
             ui->calendarButton->setProperty("active", true);
             ui->calendarButton->setIcon(QIcon(":/icons/calendar-cyan.png"));
             break;
-        case ButtonIndex::Contacts:
+        case SideBarButtonIndex::Contacts:
             ui->contactsButton->setProperty("active", true);
             ui->contactsButton->setIcon(QIcon(":/icons/contact-book-cyan.png"));
             break;
-        case ButtonIndex::Settings:
+        case SideBarButtonIndex::Settings:
             ui->settingsButton->setProperty("active", true);
             ui->settingsButton->setIcon(QIcon(":/icons/settings-cyan.png"));
             break;
@@ -74,6 +77,15 @@ void MainSideBar::refreshStyleSheet(const ButtonIndex index)
             break;
     }
 
+    ui->mailButton->style()->unpolish(ui->mailButton);
+    ui->mailButton->style()->polish(ui->mailButton);
+    ui->calendarButton->style()->unpolish(ui->calendarButton);
+    ui->calendarButton->style()->polish(ui->calendarButton);
+    ui->contactsButton->style()->unpolish(ui->contactsButton);
+    ui->contactsButton->style()->polish(ui->contactsButton);
+    ui->settingsButton->style()->unpolish(ui->settingsButton);
+    ui->settingsButton->style()->polish(ui->settingsButton);
+/*
     QString buttonStyle = R"(
         QPushButton {
             background-color: transparent;
@@ -100,4 +112,5 @@ void MainSideBar::refreshStyleSheet(const ButtonIndex index)
     ui->calendarButton->setStyleSheet(buttonStyle);
     ui->contactsButton->setStyleSheet(buttonStyle);
     ui->settingsButton->setStyleSheet(buttonStyle);
+    */
 }

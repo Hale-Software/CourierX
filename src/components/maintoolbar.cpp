@@ -3,6 +3,7 @@
 #include <QAction>
 #include <QPushButton>
 #include <QStackedWidget>
+#include <QStyle>
 
 #include "MainToolBar.h"
 #include "ui_MainToolBar.h"
@@ -13,78 +14,29 @@
 MainToolBar::MainToolBar(QWidget *parent) : QWidget(parent), ui(new Ui::MainToolBar)
 {
     ui->setupUi(this);
-/*
-    setStyleSheet(QStringLiteral(R"(
-        QTabWidget::pane { border: none; background: #f3f2f1; }
-        QTabBar::tab { background: transparent; padding: 4px 12px; color: #333333; }
-        QTabBar::tab:selected { border-bottom: 2px solid #0f6cbd; color: #0f6cbd; }
-        QToolButton { border: none; border-radius: 4px; background: transparent; }
-        QToolButton:hover { background: rgba(0, 0, 0, 15); }
-        QToolButton:pressed { background: rgba(0, 0, 0, 30); }
-    )"));
-*/
-    ui->homeButton->setProperty("active", true);
+
+    setAttribute(Qt::WA_StyledBackground, true);
+
     ui->fileButton->setCheckable(true);
     ui->homeButton->setCheckable(true);
     ui->sendReceiveButton->setCheckable(true);
     ui->viewButton->setCheckable(true);
     ui->helpButton->setCheckable(true);
-/*
-    QString styleSheet = R"(
-        QWidget {
-            background-color: #252526;
-            border-radius: 6px;
-            border: 1px solid #333333;
-        }
-        QPushButton {
-            background-color: #2d2d2d;
-            border: 1px solid #3f3f46;
-            border-radius: 4px;
-            color: #ffffff
-            padding: 6px 14px;
-        }
-        QPushButton:hover {
-            background-color: #3e3e42;
-        }
-    )";
-    this->setStyleSheet(styleSheet);
-*/
-    QString buttonStyle = R"(
-        QPushButton {
-            background-color: transparent;
-            border: none;
-            color: #b0b0b0;
-            padding: 6px 10px;
-            font-size: 16px;
-        }
-        QPushButton:hover {
-            color: #ffffff;
-        }
-        QPushButton[active="true"] {
-            color: #ffffff;
-            border-bottom: 3px solid #0078d4;
-            font-weight: bold;
-        }
-    )";
-    ui->fileButton->setStyleSheet(buttonStyle);
-    ui->homeButton->setStyleSheet(buttonStyle);
-    ui->sendReceiveButton->setStyleSheet(buttonStyle);
-    ui->viewButton->setStyleSheet(buttonStyle);
-    ui->helpButton->setStyleSheet(buttonStyle);
 
     connect(ui->fileButton, &QToolButton::clicked, this, &MainToolBar::onFileButton_Clicked);
     connect(ui->homeButton, &QToolButton::clicked, this, &MainToolBar::onHomeButton_Clicked);
     connect(ui->sendReceiveButton, &QToolButton::clicked, this, &MainToolBar::onSendReceiveButton_Clicked);
     connect(ui->viewButton, &QToolButton::clicked, this, &MainToolBar::onViewButton_Clicked);
     connect(ui->helpButton, &QToolButton::clicked, this, &MainToolBar::onHelpButton_Clicked);
-    connect(ui->stackedWidget, &QStackedWidget::currentChanged, this, &MainToolBar::onToolbarIndex_Changed);
+    connect(ui->toolBarStackedWidget, &QStackedWidget::currentChanged, this, &MainToolBar::onToolbarIndex_Changed);
 
     buildFileTab();
     buildHomeTab();
     buildSendReceiveTab();
     buildViewTab();
     buildHelpTab();
-    ui->stackedWidget->setCurrentIndex(1);
+    ui->toolBarStackedWidget->setCurrentIndex(1);
+    refreshStyleSheet(ToolBarButtonIndex::Home);
 }
 
 MainToolBar::~MainToolBar()
@@ -92,7 +44,80 @@ MainToolBar::~MainToolBar()
     delete ui;
 }
 
+void MainToolBar::setFileTabSelected()
+{
+
+}
+
+void MainToolBar::setHomeTabSelected()
+{
+
+}
+
+void MainToolBar::setSendReceiveTabSelected()
+{
+
+}
+
+void MainToolBar::setViewTabSelected()
+{
+
+}
+
+void MainToolBar::setHelpTabSelected()
+{
+
+}
+
 void MainToolBar::onToolbarIndex_Changed(const int index)
+{
+    switch (index) {
+        case 0:
+            refreshStyleSheet(ToolBarButtonIndex::File);
+            break;
+        case 1:
+            refreshStyleSheet(ToolBarButtonIndex::Home);
+            break;
+        case 2:
+            refreshStyleSheet(ToolBarButtonIndex::SendReceive);
+            break;
+        case 3:
+            refreshStyleSheet(ToolBarButtonIndex::View);
+            break;
+        case 4:
+            refreshStyleSheet(ToolBarButtonIndex::Help);
+            break;
+        default:
+            break;
+    }
+}
+
+void MainToolBar::onFileButton_Clicked()
+{
+    ui->toolBarStackedWidget->setCurrentIndex(0);
+}
+
+void MainToolBar::onHomeButton_Clicked()
+{
+    ui->toolBarStackedWidget->setCurrentIndex(1);
+}
+
+void MainToolBar::onSendReceiveButton_Clicked()
+{
+    ui->toolBarStackedWidget->setCurrentIndex(2);
+}
+
+void MainToolBar::onViewButton_Clicked()
+{
+    ui->toolBarStackedWidget->setCurrentIndex(3);
+}
+
+void MainToolBar::onHelpButton_Clicked()
+{
+    ui->toolBarStackedWidget->setCurrentIndex(4);
+}
+
+void MainToolBar::refreshStyleSheet(ToolBarButtonIndex index)
 {
     ui->fileButton->setProperty("active", false);
     ui->homeButton->setProperty("active", false);
@@ -100,76 +125,34 @@ void MainToolBar::onToolbarIndex_Changed(const int index)
     ui->viewButton->setProperty("active", false);
     ui->helpButton->setProperty("active", false);
     switch (index) {
-        case 0:
+        case ToolBarButtonIndex::File:
             ui->fileButton->setProperty("active", true);
             break;
-        case 1:
+        case ToolBarButtonIndex::Home:
             ui->homeButton->setProperty("active", true);
             break;
-        case 2:
+        case ToolBarButtonIndex::SendReceive:
             ui->sendReceiveButton->setProperty("active", true);
             break;
-        case 3:
+        case ToolBarButtonIndex::View:
             ui->viewButton->setProperty("active", true);
             break;
-        case 4:
+        case ToolBarButtonIndex::Help:
             ui->helpButton->setProperty("active", true);
             break;
         default:
             break;
     }
-    refreshStyleSheet();
-}
-
-void MainToolBar::onFileButton_Clicked()
-{
-    ui->stackedWidget->setCurrentIndex(0);
-}
-
-void MainToolBar::onHomeButton_Clicked()
-{
-    ui->stackedWidget->setCurrentIndex(1);
-}
-
-void MainToolBar::onSendReceiveButton_Clicked()
-{
-    ui->stackedWidget->setCurrentIndex(2);
-}
-
-void MainToolBar::onViewButton_Clicked()
-{
-    ui->stackedWidget->setCurrentIndex(3);
-}
-
-void MainToolBar::onHelpButton_Clicked()
-{
-    ui->stackedWidget->setCurrentIndex(4);
-}
-
-void MainToolBar::refreshStyleSheet()
-{
-    QString buttonStyle = R"(
-        QPushButton {
-            background-color: transparent;
-            border: none;
-            color: #b0b0b0;
-            padding: 6px 10px;
-            font-size: 16px;
-        }
-        QPushButton:hover {
-            color: #ffffff;
-        }
-        QPushButton[active="true"] {
-            color: #ffffff;
-            border-bottom: 3px solid #0078d4;
-            font-weight: bold;
-        }
-    )";
-    ui->fileButton->setStyleSheet(buttonStyle);
-    ui->homeButton->setStyleSheet(buttonStyle);
-    ui->sendReceiveButton->setStyleSheet(buttonStyle);
-    ui->viewButton->setStyleSheet(buttonStyle);
-    ui->helpButton->setStyleSheet(buttonStyle);
+    ui->fileButton->style()->unpolish(ui->fileButton);
+    ui->fileButton->style()->polish(ui->fileButton);
+    ui->homeButton->style()->unpolish(ui->homeButton);
+    ui->homeButton->style()->polish(ui->homeButton);
+    ui->sendReceiveButton->style()->unpolish(ui->sendReceiveButton);
+    ui->sendReceiveButton->style()->polish(ui->sendReceiveButton);
+    ui->viewButton->style()->unpolish(ui->viewButton);
+    ui->viewButton->style()->polish(ui->viewButton);
+    ui->helpButton->style()->unpolish(ui->helpButton);
+    ui->helpButton->style()->polish(ui->helpButton);
 }
 
 void MainToolBar::buildFileTab()

@@ -11,6 +11,12 @@ SystemTrayWidget::SystemTrayWidget(QWidget *parent)
     m_systemTrayIcon->setIcon(QIcon(":/icons/icon-no-background-white.png"));
     m_systemTrayIcon->setToolTip(tr("CourierX"));
 
+    // Was previously never connected, so a plain click on the tray icon
+    // did nothing -- systemTray_Clicked() existed but nothing ever called
+    // it, so clicked() never fired.
+    connect(m_systemTrayIcon, &QSystemTrayIcon::activated, this, &SystemTrayWidget::systemTray_Clicked);
+    connect(m_systemTrayIcon, &QSystemTrayIcon::messageClicked, this, &SystemTrayWidget::systemTrayMessage_Clicked);
+
     createContextMenu();
 }
 
@@ -68,6 +74,11 @@ void SystemTrayWidget::systemTray_Clicked(const ActivationReason reason)
     if (reason == Trigger) {
         emit clicked();
     }
+}
+
+void SystemTrayWidget::systemTrayMessage_Clicked()
+{
+    emit notificationClicked();
 }
 
 void SystemTrayWidget::showNetworkWarnings_Changed(const bool checked)

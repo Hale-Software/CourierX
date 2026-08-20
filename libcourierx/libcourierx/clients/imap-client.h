@@ -5,6 +5,7 @@
 #include <QVector>
 #include <QByteArray>
 #include <QMap>
+#include <QQueue>
 #include <QTimer>
 
 #include <functional>
@@ -286,6 +287,46 @@ private:
     void maybeResumeIdle();
 
     /**
+     * @brief Runs @p action immediately if the client is free, otherwise
+     * queues it to run automatically once the client returns to Idle.
+     *
+     * This is the single choke point every public fetch/mutate entry
+     * point (fetchFolderList, fetchNewMail, fetchMessageList,
+     * fetchMessageBody, setMessageFlag, deleteMessage) routes through.
+     * Without it, a caller invoked while another command is still in
+     * flight -- e.g. the user clicking a different folder mid-fetch, or
+     * one part of the app calling fetchNewMail() right after another
+     * part called fetchFolderList() -- would just get an "IMAP client
+     * busy" error and silently do nothing. Queuing means the command
+     * runs as soon as the client is free instead of being dropped.
+     *
+     * If the client is currently IDLE-ing, this also sends DONE to
+     * break out of IDLE so the queued command can run; the IDLE loop
+     * resumes automatically (see maybeResumeIdle()) once the queue
+     * drains.
+     *
+     * @param action
+     */
+    void enqueueOrRun(std::function<void()> action);
+
+    /**
+     * @brief Runs the next queued command, if any. If the queue is
+     * empty and IDLE was exited because new mail was reported (or the
+     * periodic pre-timeout refresh fired), services that refresh next.
+     * Only once both are clear does it fall back to resuming IDLE
+     * (maybeResumeIdle()).
+     *
+     * This ordering -- queued commands, then a pending refresh, then
+     * IDLE -- is the single source of truth for "what happens once the
+     * client is free," and both places that can return the client to
+     * Idle (the tail of handleCommandComplete(), and IDLE's DONE
+     * completion in processLine()) call this rather than each deciding
+     * separately, so a refresh triggered while other commands are also
+     * queued doesn't get silently dropped.
+     */
+    void processCommandQueue();
+
+    /**
      * @brief Starts (or restarts) the command watchdog.
      *
      * @param timeoutMs
@@ -436,7 +477,11 @@ private:
     quint32 m_pendingBodyUid = 0;
     quint32 m_pendingFlagUid = 0;
     quint32 m_pendingDeleteUid = 0;
-    std::function<void()> m_pendingIdleAction;
+
+    // FIFO of commands deferred while the client was busy (mid another
+    // command, or IDLE-ing). Drained in order via processCommandQueue()
+    // as soon as the client returns to Idle. See enqueueOrRun().
+    QQueue<std::function<void()>> m_commandQueue;
 
     qint64 m_selectedExists = 0;
     qint64 m_pendingLiteralTotalBytes = 0;

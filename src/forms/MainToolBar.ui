@@ -14,6 +14,15 @@
    <string>MainToolBar</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
+   <property name="leftMargin">
+    <number>0</number>
+   </property>
+   <property name="rightMargin">
+    <number>0</number>
+   </property>
+   <property name="bottomMargin">
+    <number>0</number>
+   </property>
    <item>
     <layout class="QHBoxLayout" name="horizontalLayout">
      <item>
@@ -67,7 +76,7 @@
     </layout>
    </item>
    <item>
-    <widget class="QStackedWidget" name="stackedWidget">
+    <widget class="QStackedWidget" name="toolBarStackedWidget">
      <widget class="QWidget" name="filePage"/>
      <widget class="QWidget" name="homePage"/>
      <widget class="QWidget" name="sendReceivePage"/>

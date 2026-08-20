@@ -19,10 +19,11 @@ public:
     void setVisibility(bool visible);
     bool getHideWhenMinimized() const;
 
-signals:
-    void clicked();
+    signals:
+        void clicked();
     void openApplicationRequested();
     void quitApplicationRequested();
+    void notificationClicked();
 
 public slots:
     void showNotification(const DesktopNotification &notification) const;
@@ -30,6 +31,7 @@ public slots:
 
 private slots:
     void systemTray_Clicked(ActivationReason reason);
+    void systemTrayMessage_Clicked();
     void showNetworkWarnings_Changed(bool checked);
     void showNetworkConnectivityChanges_Changed(bool checked);
     void showNewMailDesktopAlert_Changed(bool checked);

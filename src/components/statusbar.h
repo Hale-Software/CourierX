@@ -3,25 +3,13 @@
 #include <QWidget>
 
 
-class QLabel;
-class QPushButton;
-class QStackedWidget;
-class QProgressBar;
-class QSlider;
-class QDebug;
-
 QT_BEGIN_NAMESPACE
-
-namespace Ui {
-    class StatusBar;
-}
-
+namespace Ui { class StatusBar; }
 QT_END_NAMESPACE
 
 class StatusBar : public QWidget
 {
     Q_OBJECT
-
 public:
     explicit StatusBar(QWidget *parent = nullptr);
     ~StatusBar() override;
@@ -45,6 +33,8 @@ public slots:
 private slots:
     void onSendReceiveMessageClicked();
     void onConnectionStatusClicked();
+    void onNormalViewClicked();
+    void onReadingViewClicked();
     void onZoomChanged(int value);
 
 private:

@@ -3,6 +3,8 @@
 #include <QSettings>
 #include <QMessageBox>
 #include <QDir>
+#include <QFile>
+#include <QTextStream>
 #include <QDebug>
 
 #include <libcourierx/logger.h>
@@ -30,6 +32,17 @@ int main(int argc, char *argv[])
     qInstallMessageHandler(Logger::messageHandler);
     qCDebug(logCore) << "CourierX" << COURIERX_VERSION_STRING << "(" << COURIERX_BUILD_TYPE << "build" << COURIERX_BUILD_NUMBER << ") starting...";
     logDeviceInfo();
+
+    QFile file(":/styles/dark-theme.qss"); // Use absolute, relative, or resource path
+    if (file.open(QFile::ReadOnly | QFile::Text)) {
+        // 2. Read the file contents into a stream
+        QTextStream stream(&file);
+        QString styleSheet = stream.readAll();
+
+        // 3. Apply the styles globally
+        app.setStyleSheet(styleSheet);
+        file.close();
+    }
 /*
     QSettings settings("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", QSettings::NativeFormat);
     QString appName = QCoreApplication::applicationName();

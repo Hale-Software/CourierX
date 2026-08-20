@@ -6,6 +6,8 @@ target_sources(
         components/ContactView.cpp
         components/ContactView.h
         components/DoubleSpinBox.h
+        components/EmailView.cpp
+        components/EmailView.h
         components/MainSideBar.cpp
         components/MainSideBar.h
         components/MainToolBar.cpp
@@ -16,6 +18,8 @@ target_sources(
         components/RibbonButton.h
         components/RibbonGroup.cpp
         components/RibbonGroup.h
+        components/SettingsView.cpp
+        components/SettingsView.h
         components/SpinBox.h
         components/Spinner.cpp
         components/Spinner.h

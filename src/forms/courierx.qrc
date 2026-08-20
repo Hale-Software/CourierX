@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="">
+        <file>styles/dark-theme.qss</file>
         <file>icons/account-black.png</file>
         <file>icons/account-cyan.png</file>
         <file>icons/account-green.png</file>

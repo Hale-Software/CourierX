@@ -2,6 +2,8 @@
 
 #include <QWidget>
 
+#include <libcourierx/enums.h>
+
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainToolBar; }
 QT_END_NAMESPACE
@@ -13,6 +15,12 @@ class MainToolBar : public QWidget
 public:
     explicit MainToolBar(QWidget *parent = nullptr);
     ~MainToolBar() override;
+
+    void setFileTabSelected();
+    void setHomeTabSelected();
+    void setSendReceiveTabSelected();
+    void setViewTabSelected();
+    void setHelpTabSelected();
 
 signals:
     void newEmailRequested();
@@ -70,7 +78,7 @@ private slots:
     void onHelpButton_Clicked();
 
 private:
-    void refreshStyleSheet();
+    void refreshStyleSheet(ToolBarButtonIndex index);
     void buildFileTab();
     void buildHomeTab();
     void buildSendReceiveTab();

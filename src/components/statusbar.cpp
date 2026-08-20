@@ -4,6 +4,7 @@
 #include <QProgressBar>
 #include <QSlider>
 #include <QStyleFactory>
+#include <QStyle>
 #include <QDebug>
 
 #include "StatusBar.h"
@@ -15,25 +16,23 @@ StatusBar::StatusBar(QWidget *parent) : QWidget(parent), ui(new Ui::StatusBar)
     ui->setupUi(this);
     this->setFixedHeight(24);
     setAttribute(Qt::WA_StyledBackground, true);
-    setStyleSheet("background-color: black; ");
 
-    //ui->sendReceiveProgress->setStyle(QStyleFactory::create("Fusion"));
+    ui->sendReceiveMessage->setCheckable(true);
+    ui->normalView->setCheckable(true);
+    ui->readingView->setCheckable(true);
+    ui->normalView->setProperty("active", true);
+    ui->readingView->setProperty("active", false);
+    ui->normalView->style()->unpolish(ui->normalView);
+    ui->normalView->style()->polish(ui->normalView);
+    ui->readingView->style()->unpolish(ui->readingView);
+    ui->readingView->style()->polish(ui->readingView);
 
     connect(ui->sendReceiveMessage, &QPushButton::clicked, this, &StatusBar::onSendReceiveMessageClicked);
 
     ui->sendReceiveProgress->setTextVisible(false);
-    ui->sendReceiveProgress->setStyleSheet(
-        "QProgressBar {"
-        "   border: 1px solid #555555;"
-        "   background-color: #000000;"
-        "   padding: 1px;"
-        "}"
-        "QProgressBar::chunk {"
-        "   background-color: #ffffff;"
-        "   width: 6px;"
-        "   margin: 1px;"
-        "}"
-    );
+
+    connect(ui->normalView, &QPushButton::clicked, this, &StatusBar::onNormalViewClicked);
+    connect(ui->readingView, &QPushButton::clicked, this, &StatusBar::onReadingViewClicked);
 
     // --- Zoom control -----------------------------------------------
     // NOTE: assumes the .ui file has a QSlider "zoomSlider", two flat
@@ -46,48 +45,10 @@ StatusBar::StatusBar(QWidget *parent) : QWidget(parent), ui(new Ui::StatusBar)
     ui->zoomSlider->setPageStep(10);
     ui->zoomSlider->setValue(100);
     ui->zoomSlider->setFixedWidth(120);
-    ui->zoomSlider->setStyleSheet(
-        "QSlider::groove:horizontal {"
-        "   height: 1px;"
-        "   background: #6e6e6e;"
-        "}"
-        "QSlider::sub-page:horizontal {"
-        "   background: #9e9e9e;"
-        "   height: 1px;"
-        "}"
-        "QSlider::add-page:horizontal {"
-        "   background: #4a4a4a;"
-        "   height: 1px;"
-        "}"
-        "QSlider::handle:horizontal {"
-        "   background: #ffffff;"
-        "   border: none;"
-        "   width: 9px;"
-        "   height: 9px;"
-        "   margin: -4px 0;"
-        "   border-radius: 4px;"
-        "}"
-        "QSlider::handle:horizontal:hover {"
-        "   background: #d0d0d0;"
-        "}"
-    );
 
-    const QString zoomButtonStyle =
-        "QPushButton {"
-        "   background: transparent;"
-        "   border: none;"
-        "   color: #9e9e9e;"
-        "   font-size: 13px;"
-        "   padding: 0px 4px;"
-        "}"
-        "QPushButton:hover { color: #ffffff; }"
-        "QPushButton:disabled { color: #4a4a4a; }";
     //ui->zoomOutButton->setText(QStringLiteral("\u2212")); // minus sign, not a hyphen
     //ui->zoomInButton->setText(QStringLiteral("+"));
-    ui->zoomOutButton->setStyleSheet(zoomButtonStyle);
-    ui->zoomInButton->setStyleSheet(zoomButtonStyle);
 
-    ui->zoomLabel->setStyleSheet("color: #9e9e9e;");
     ui->zoomLabel->setText(QStringLiteral("100%"));
 
     connect(ui->zoomSlider, &QSlider::valueChanged, this, &StatusBar::onZoomChanged);
@@ -174,6 +135,28 @@ void StatusBar::onSendReceiveMessageClicked()
 void StatusBar::onConnectionStatusClicked()
 {
 
+}
+
+void StatusBar::onNormalViewClicked()
+{
+    ui->normalView->setProperty("active", true);
+    ui->readingView->setProperty("active", false);
+    ui->normalView->style()->unpolish(ui->normalView);
+    ui->normalView->style()->polish(ui->normalView);
+    ui->readingView->style()->unpolish(ui->readingView);
+    ui->readingView->style()->polish(ui->readingView);
+    emit normalViewRequested();
+}
+
+void StatusBar::onReadingViewClicked()
+{
+    ui->normalView->setProperty("active", false);
+    ui->readingView->setProperty("active", true);
+    ui->normalView->style()->unpolish(ui->normalView);
+    ui->normalView->style()->polish(ui->normalView);
+    ui->readingView->style()->unpolish(ui->readingView);
+    ui->readingView->style()->polish(ui->readingView);
+    emit readingViewRequested();
 }
 
 void StatusBar::onZoomChanged(int value)

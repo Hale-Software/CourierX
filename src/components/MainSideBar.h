@@ -2,6 +2,8 @@
 
 #include <QWidget>
 
+#include <libcourierx/enums.h>
+
 
 QT_BEGIN_NAMESPACE
 namespace Ui { class MainSideBar; }
@@ -26,15 +28,7 @@ signals:
     void settingsViewRequested();
 
 private:
-    enum ButtonIndex
-    {
-        Mail,
-        Calendar,
-        Contacts,
-        Settings
-    };
-
-    void refreshStyleSheet(ButtonIndex index);
+    void refreshStyleSheet(SideBarButtonIndex index);
 
     Ui::MainSideBar *ui;
 
